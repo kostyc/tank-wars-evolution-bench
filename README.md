@@ -1,6 +1,6 @@
 # Tank Wars Evolution: AI Model Benchmark
 
-A side-by-side test of AI coding models. Each one builds the same game from the same prompt, with no human code edits, and we compare the results.
+A side-by-side test of AI coding models (Composer 2.5, Grok 4.7, Gemini Neon, and Grok 5 Beta when available). Each one builds the same game from the same prompt, with no human code edits, and we compare the results.
 
 ## The game
 **Tank Wars Evolution** is an original turn-based artillery game in the spirit of early-1990s DOS classics like Tank Wars and Scorched Earth:
@@ -29,6 +29,7 @@ This tests more than one-shot coding. It also tests whether a model can keep evo
 |--------|-------|
 | [`composer-2.5/`](composer-2.5/) | Composer 2.5 |
 | [`grok-4.7/`](grok-4.7/) | Grok 4.7 |
+| [`gemini-neon/`](gemini-neon/) | Gemini Neon |
 | [`grok-5/`](grok-5/) | Grok 5 Beta (when access is available) |
 
 ## How the test is run
@@ -36,12 +37,13 @@ This tests more than one-shot coding. It also tests whether a model can keep evo
 - The stages are sent one at a time, and each era starts from the model's own previous era.
 - Each stage allows at most **2 fix prompts**, and those may only paste errors or failed checks. There are **no design hints and no human code edits**.
 - Every build is tested on the same MacBook Air with Wi-Fi off, using the quality bar in the prompt: the packaged app opens, an 8-player 10-round game runs clean, a 50-round CPU-vs-CPU stress run passes, unit tests pass, and it holds 60 fps.
+- **Speed and cost are measured too:** wall time, time to first playable build, tokens in and out, cost, fix prompts and lines of code, for each stage.
 - A shared seed means the same terrain, wind and computer decisions, so builds can be compared fairly.
 
 Full rules: [BENCHMARK.md](BENCHMARK.md). Scores: [RESULTS.md](RESULTS.md).
 
 ## Status
-The prompt and benchmark are published. Builds have not started yet.
+Stage 1 (1990s) started on Jan 1, 2027 with Composer 2.5, Grok 4.7 and Gemini Neon.
 
 ## License
 MIT. The game concept is an homage; no code, names, art or sound from the original games are used.

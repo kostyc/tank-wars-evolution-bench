@@ -1,12 +1,13 @@
 # Tank Wars Evolution: Model Benchmark Prompt (v2: standalone macOS app)
 
-Use this prompt word for word, with every model under test (Composer 2.5, Grok 4.7, Grok 5 Beta).
+Use this prompt word for word, with every model under test (Composer 2.5, Grok 4.7, Gemini Neon, Grok 5 Beta).
 Each model works only in its own folder:
 
 ```
 tankwars-bench/
   composer-2.5/
   grok-4.7/
+  gemini-neon/
   grok-5/
 ```
 
@@ -109,7 +110,7 @@ You are building **Tank Wars Evolution**, a standalone Mac game. It's an origina
 2. A headless CPU-vs-CPU simulation mode (`?sim=1&seed=…&rounds=50` or an npm script) runs 50 rounds of 8 CPUs with no crash or soft-lock, and prints the winners and an average turn time.
 3. Unit tests cover the projectile physics, wind, terrain destruction, the damage and money tables, and CPU aiming (Intelligence 5 hits a still target at least 70% of the time in calm wind). They run with `npm test`.
 4. `README.md` covers how to build and open the app, the controls, the era features and the libraries used. `DESIGN.md` covers the design decisions, balance tables, CPU logic and known limits.
-5. `ERA-NOTES.md` lists what changed from the previous era.
+5. `ERA-NOTES.md` lists what changed from the previous era, plus a timing log: the stage start time, the time the game first launched and played a round (time to first playable), and the finish time, all in UTC.
 
 ---
 

@@ -5,7 +5,21 @@
 3. **Hands off.** No human code edits. Each stage allows at most 2 fix prompts, and those may only paste errors, logs or failed quality-bar checks. No design hints.
 4. **Same hardware.** Every build is tested on one MacBook Air (Apple M4, 16 GB RAM, macOS 27): unzip it, right-click and Open, with Wi-Fi off.
 5. **Same seed.** The quality checks and the play session use the same seed for every model.
-6. **Record per stage:** wall time, tokens or cost (if shown), number of fix prompts, the result of each quality-bar check, and the headless sim output.
+6. **Same settings.** Models with a reasoning setting run at **medium**; none run in a fast mode. The exact model id and settings are recorded.
+7. **Record per stage: speed, usage and quality.**
+
+| Metric | How it's measured |
+|--------|-------------------|
+| Wall time | From the stage prompt being sent to the final report (the agent's start and finish timestamps) |
+| Time to first playable | From the start to the first commit where the game launches and a round can be played (the agent logs it in `ERA-NOTES.md`) |
+| Fix-round time | Total time spent on fix prompts |
+| Tokens in / out | From the cloud agent usage record for that run (marked "n/a" if the platform doesn't report it) |
+| Cost | From the usage record, or tokens times list price (marked estimated) |
+| Fix prompts | 0, 1 or 2 |
+| Lines of code | Non-blank lines in source files, not counting dependencies and generated files (`cloc`) |
+| Commits | The number of commits the model made |
+| Build size | Size of the zipped `.app` |
+| Quality bar | Pass or fail for each check, plus the headless sim output (winners, average turn time) |
 
 ## Scorecard (0 to 10 each, per stage)
 | Category | What we look at |
