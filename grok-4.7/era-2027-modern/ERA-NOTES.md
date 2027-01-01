@@ -32,8 +32,14 @@ Cuts for speed: no GI, no voxel terrain, no fluid napalm. Depth of field is High
 | Stage start | 2027-01-01T20:24:33Z |
 | First launch and playable round | 2027-01-01T20:34:48Z |
 | Finish | 2027-01-01T20:41:24Z |
+| Fix 1 start | 2027-01-01T20:43:06Z |
+| Fix 1 finish | 2027-01-01T20:44:36Z |
 
 Time to first playable: 10 minutes 15 seconds from stage start to a launched match that completed turns in round 1.
+
+## Fix 1
+
+Quality-bar check 0 failed on the Mac because `cpSync` rewrote Electron framework symlinks to absolute Linux paths under `.pack-mac`. After unzip, `Versions/Current` and the framework binaries pointed at `/workspace/...` and `xattr` reported missing files. Packaging now copies the `.app` with `cp -a` so those links stay relative, then checks that every symlink is relative and resolves.
 
 ## Linux quality checks
 
@@ -41,7 +47,8 @@ Time to first playable: 10 minutes 15 seconds from stage start to a launched mat
 - `npm run sim -- --seed=1990 --rounds=50`: pass
 - `npm run playtest`: 8 mixed players, 10 rounds, shop after each: pass
 - Browser `?autoplay=1&players=8&rounds=10&seed=1990`: match reached the scoreboard with no console errors
-- `npm run package:mac`: produced arm64 `.app` and zip (81,202,746 bytes)
+- `npm run package:mac`: produced arm64 `.app` and zip (81,201,236 bytes after fix 1)
+- Unzipped framework links are relative (`Versions/Current -> A`) and resolve without the Linux pack folder
 
 ## Checks that need the real Mac
 

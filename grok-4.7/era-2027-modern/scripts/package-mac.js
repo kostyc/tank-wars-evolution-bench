@@ -1,4 +1,16 @@
-import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, cpSync, chmodSync } from "fs";
+import {
+  createWriteStream,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  writeFileSync,
+  cpSync,
+  chmodSync,
+} from "fs";
 import { pipeline } from "stream/promises";
 import { execSync } from "child_process";
 import path from "path";
@@ -55,6 +67,32 @@ function slimMacApp(appPath) {
   rmSync(path.join(libs, "vk_swiftshader_icd.json"), { force: true });
 }
 
+function walk(dir, visit) {
+  for (const name of readdirSync(dir)) {
+    const full = path.join(dir, name);
+    const st = lstatSync(full);
+    visit(full, st);
+    if (st.isDirectory()) walk(full, visit);
+  }
+}
+
+function assertPortableSymlinks(appPath) {
+  const bad = [];
+  walk(appPath, (full, st) => {
+    if (!st.isSymbolicLink()) return;
+    const target = readlinkSync(full);
+    if (path.isAbsolute(target)) {
+      bad.push(`${full} -> ${target} (absolute)`);
+      return;
+    }
+    const resolved = path.resolve(path.dirname(full), target);
+    if (!existsSync(resolved)) bad.push(`${full} -> ${target} (broken)`);
+  });
+  if (bad.length) {
+    throw new Error(`Mac app has non-portable symlinks:\n${bad.join("\n")}`);
+  }
+}
+
 function patchPlist(plistPath) {
   let xml = readFileSync(plistPath, "utf8");
   xml = xml.replace(/<key>CFBundleDisplayName<\/key>\s*<string>[^<]*<\/string>/, `<key>CFBundleDisplayName</key>\n\t<string>${appName}</string>`);
@@ -82,7 +120,7 @@ async function main() {
   const srcApp = path.join(extract, "Electron.app");
   const destApp = path.join(dist, `${appName}.app`);
   rmSync(destApp, { recursive: true, force: true });
-  cpSync(srcApp, destApp, { recursive: true });
+  execSync(`cp -a "${srcApp}" "${destApp}"`);
   const resources = path.join(destApp, "Contents", "Resources");
   const appDir = path.join(resources, "app");
   rmSync(path.join(resources, "default_app.asar"), { force: true });
@@ -97,6 +135,7 @@ async function main() {
   const macBin = path.join(destApp, "Contents", "MacOS", "Electron");
   if (existsSync(macBin)) chmodSync(macBin, 0o755);
   slimMacApp(destApp);
+  assertPortableSymlinks(destApp);
   const zipPath = path.join(dist, zipName);
   rmSync(zipPath, { force: true });
   execSync(`cd "${dist}" && zip -9qry "${zipName}" "${appName}.app"`);
