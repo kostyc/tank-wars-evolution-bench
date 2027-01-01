@@ -1,0 +1,3 @@
+node_modules/
+.pack-mac/
+dist-mac/*.app/
