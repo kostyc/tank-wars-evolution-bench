@@ -1,0 +1,60 @@
+{
+  "name": "tank-wars-evolution-2027-modern",
+  "version": "1.0.0",
+  "description": "Tank Wars Evolution — 2027 Modern Graphics",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "sim": "tsx scripts/headless-sim.ts",
+    "dev:match": "tsx scripts/dev-eight-player.ts",
+    "preview": "vite preview",
+    "electron:dev": "npm run build && electron .",
+    "package:mac": "npm run build && electron-builder --mac --arm64"
+  },
+  "build": {
+    "appId": "com.tankwars.evolution.2027modern",
+    "productName": "Tank Wars Evolution (2027 Modern)",
+    "directories": {
+      "output": "dist-mac"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.games",
+      "artifactName": "TankWarsEvolution-2027-modern-mac-arm64.${ext}"
+    }
+  },
+  "dependencies": {
+    "three": "^0.171.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/three": "^0.171.0",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6",
+    "vitest": "^2.1.8"
+  }
+}
