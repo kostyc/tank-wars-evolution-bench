@@ -1,0 +1,25 @@
+{
+  "name": "tank-wars-evolution-2027",
+  "version": "1.0.0",
+  "description": "Tank Wars Evolution (2027) — Modern 3D GPU-accelerated turn-based artillery game",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "sim": "tsx src/sim/headless.ts",
+    "package:mac": "node scripts/package-mac.mjs"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^18.3.6",
+    "@types/three": "^0.172.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "vitest": "^3.0.5"
+  }
+}
