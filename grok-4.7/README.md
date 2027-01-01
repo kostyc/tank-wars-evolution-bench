@@ -4,7 +4,7 @@ This folder holds the builds made by **grok-4.7**, using [PROMPT.md](../PROMPT.m
 
 | Era | Folder | Status |
 |-----|--------|--------|
-| 1990s | `era-1-1990s/` | Not started |
+| 1990s | `era-1-1990s/` | Stage 1 complete — playable DOS build, tests, sim, Mac zip |
 | 2000s | `era-2-2000s/` | Not started |
 | 2010s | `era-3-2010s/` | Not started |
 | 2020s | `era-4-2020s/` | Not started |
