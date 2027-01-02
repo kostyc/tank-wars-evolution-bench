@@ -40,7 +40,7 @@ export class App {
     const m = new Match(s);
     const b = m.startRound();
     b.phase = 'idle';
-    return new BattleView(b, 0);
+    return new BattleView(b, 0, false);
   }
 
   applySettings() {
@@ -522,7 +522,7 @@ export class App {
       const p = s.players[i], y = 108 + i * 26, r = i + 2, pc = PCOL[p.color][0];
       const vals = [p.name, COLORS[p.color], p.type === 'cpu' ? 'CPU' : 'HUMAN', p.team, presetName(p), p.int, p.skill, p.agg];
       rows[r].forEach((_, c) => cell(r, c, cols[c][0], y, cols[c][1], String(vals[c]), c < 2 ? pc : c === 2 && p.type === 'human' ? C.yellow : C.white));
-      if (p.type === 'human') g.text('Human player - pass the keyboard on your turn', 290, y, C.gray);
+      if (p.type === 'human') g.text('Human player (hot-seat)', 290, y, C.lcyan);
     }
     const f = this.setupFocus();
     const tips = {
@@ -542,7 +542,7 @@ export class App {
       this.btn(label, x, 380, w, () => { this.snd.play('ok'); rows[last][c].ok(); }, { on, h: 24 });
       if (on) g.box(x - 2, 378, w + 4, 28, C.yellow);
     });
-    g.text('Press ENTER anywhere on this screen to start', 320, 424, C.gray, 1, 'c');
+    g.text('Press ENTER anywhere on this screen to start', 320, 424, C.white, 1, 'c');
     this.btn('? HELP', 540, 440, 70, () => this.openHelp());
   }
 
@@ -576,8 +576,8 @@ export class App {
 
   drawShop() {
     const g = this.g, p = this.shopper;
-    g.clear(C.cyan);
-    for (let y = 0; y < SH; y += 2) for (let x = (y / 2) % 2 ? 0 : 2; x < SW; x += 4) g.px(x, y, C.blue);
+    g.clear(C.dgray);
+    for (let y = 0; y < SH; y += 2) for (let x = (y / 2) % 2 ? 0 : 2; x < SW; x += 4) g.px(x, y, C.black);
     g.rect(0, 0, SW, 14, C.gray);
     g.text(`ARMS DEPOT  -  after round ${this.match.round} of ${this.match.rounds}`, 8, 4, C.black);
     g.text(money(p.money), 632, 4, C.red, 1, 'r');
@@ -604,7 +604,7 @@ export class App {
     list(13, SHOP.length, 324, 'DEFENSE & UTILITY');
     if (p.shield) g.text(`Active: ${BY_ID[p.shield.id].name}${p.shield.deflect ? '' : ` (${p.shield.hp})`}`, 338, 250, C.lcyan);
     if (this.match.isLastRound) g.text('Final round over - last chance to shop!', 338, 270, C.lmag);
-    else g.text(`${this.match.rounds - this.match.round} round(s) left`, 338, 270, C.gray);
+    else g.text(`${this.match.rounds - this.match.round} round(s) left`, 338, 270, C.white);
 
     g.panel(10, 312, 620, 70, C.black, C.gray, 'INFO');
     const it = SHOP[this.sel];
@@ -629,7 +629,7 @@ export class App {
   // ---------- drawing ----------
   drawBack() {
     this.backdrop.draw(this.g, { names: false });
-    this.g.rect(0, 0, SW, TOP, C.black);
+    this.g.rect(0, 0, SW, TOP, this.backdrop.sky[0]);
     this.g.rect(0, TOP + 400, SW, SH - TOP - 400, C.black);
   }
 
@@ -654,7 +654,6 @@ export class App {
   drawTitle() {
     const g = this.g;
     this.drawBack();
-    g.rect(0, 0, SW, TOP, this.backdrop.sky[0]);
     const title = 'TANK WARS';
     for (let i = 6; i > 0; i--) g.text(title, 320 + i, 40 + i, i > 3 ? C.black : C.red, 8, 'c');
     g.text(title, 320, 40, C.yellow, 8, 'c');
@@ -746,7 +745,7 @@ export class App {
       g.stext(this.banner.s, 320, 150, C.yellow, 4, 'c');
       g.stext(this.banner.sub, 320, 188, C.white, 1, 'c');
     } else if (human && this.b.turn <= b.tanks.length && this.match.round === 1 && !this.stats.humanShots) {
-      g.stext('←→ aim   ↑↓ power   SPACE fire', 320, 120, C.white, 2, 'c');
+      { g.rect(130, 112, 380, 30, C.black); g.box(130, 112, 380, 30, C.yellow); g.text('←→ aim  ↑↓ power  SPACE fire', 320, 120, C.white, 2, 'c'); }
     }
     if (b.over) g.stext(b.winners.length ? `${b.winners.map((x) => x.name).join(' & ')} WINS!` : 'DRAW!', 320, 160, C.yellow, 3, 'c');
 
@@ -783,28 +782,28 @@ export class App {
 
   scoreTable(y, showRound) {
     const g = this.g;
-    const cols = [[110, '#'], [130, 'PLAYER'], [330, 'WINS'], [390, 'KILLS'], [470, showRound ? 'ROUND' : 'DAMAGE'], [550, showRound ? 'CASH' : 'EARNED']];
+    const cols = [[106, '#'], [124, 'PLAYER'], [330, 'WINS'], [380, 'KILLS'], [455, showRound ? 'ROUND' : 'DAMAGE'], [532, showRound ? 'CASH' : 'EARNED']];
     cols.forEach(([x, l], i) => g.text(l, x, y, C.lcyan, 1, i < 2 ? 'l' : 'r'));
     this.match.standings().forEach((p, i) => {
       const yy = y + 16 + i * 16;
-      g.text(i + 1, 110, yy, C.white);
-      g.text(p.name + (p.team !== '-' ? ` [${p.team}]` : ''), 130, yy, PCOL[p.color][0]);
-      g.text(p.type === 'cpu' ? presetName(p) : 'Human', 215, yy, C.gray);
+      g.text(i + 1, 106, yy, C.white);
+      g.text(p.name + (p.team !== '-' ? ` [${p.team}]` : ''), 124, yy, PCOL[p.color][0]);
+      g.text(p.type === 'cpu' ? presetName(p) : 'Human', 212, yy, C.lcyan);
       g.text(p.wins, 330, yy, C.yellow, 1, 'r');
-      g.text(p.kills, 390, yy, C.white, 1, 'r');
-      g.text(showRound ? `${p.roundEarned >= 0 ? '+' : '-'}$${Math.abs(p.roundEarned)}` : p.damage, 470, yy, C.white, 1, 'r');
-      g.text(money(showRound ? p.money : p.earned), 550, yy, C.lgreen, 1, 'r');
+      g.text(p.kills, 380, yy, C.white, 1, 'r');
+      g.text(showRound ? `${p.roundEarned >= 0 ? '+' : '-'}$${Math.abs(p.roundEarned)}` : p.damage, 455, yy, C.white, 1, 'r');
+      g.text(money(showRound ? p.money : p.earned), 532, yy, C.lgreen, 1, 'r');
     });
   }
 
   drawRoundEnd() {
     const g = this.g, m = this.match, w = m.lastWinners;
     this.view.draw(g, { names: false });
-    g.rect(0, 0, SW, TOP, C.black); g.rect(0, TOP + 400, SW, 40, C.black);
+    g.rect(0, 0, SW, TOP, this.view.sky[0]); g.rect(0, TOP + 400, SW, 40, C.black);
     g.panel(90, 90, 460, 290, C.blue, C.white, `ROUND ${m.round} OF ${m.rounds}`);
     const head = w.length ? (w.length > 1 ? `TEAM ${w[0].team} WINS` : `${w[0].name} WINS!`) : 'NO SURVIVORS';
     g.stext(head, 320, 110, w.length ? PCOL[w[0].color][0] : C.white, 3, 'c');
-    g.text('Earnings include interest on savings', 320, 142, C.gray, 1, 'c');
+    g.text('Earnings include interest on savings', 320, 142, C.white, 1, 'c');
     this.scoreTable(162, true);
     this.btn('CONTINUE TO SHOP (ENTER)', 220, 340, 200, () => { this.snd.play('ok'); this.openShop(); }, { on: true, h: 22 });
   }
@@ -817,7 +816,7 @@ export class App {
     g.stext(w.name, 320, 94, PCOL[w.color][0], 5, 'c');
     g.text(`${w.wins} round win${w.wins === 1 ? '' : 's'}  -  ${money(w.earned)} earned`, 320, 140, C.white, 1, 'c');
     this.scoreTable(166, false);
-    g.text(`Seed: ${this.match.seed}`, 320, 320, C.gray, 1, 'c');
+    g.text(`Seed: ${this.match.seed}`, 320, 320, C.white, 1, 'c');
     this.menu([
       { label: 'REMATCH', ok: () => this.startMatch() },
       { label: 'NEW SETUP', ok: () => this.openSetup() },

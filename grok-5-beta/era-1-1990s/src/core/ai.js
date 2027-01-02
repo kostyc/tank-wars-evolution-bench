@@ -323,7 +323,7 @@ export function cpuShop(p, buy, rng, roundsLeft) {
   for (let pass = 0; pass < (last ? 3 : 1); pass++) {
     for (const [id, n] of list) {
       const it = BY_ID[id];
-      const essential = id === 'shield2' || id === 'heavy' || id === 'chute';
+      const essential = id === 'shield2' || id === 'heavy';
       if (id === 'shield2' && (have('shield3') || (p.shield && p.shield.hp >= 40))) continue;
       if (have(id) >= n * (pass + 1)) continue;
       if (p.money - it.price < (essential ? 0 : reserve)) continue;

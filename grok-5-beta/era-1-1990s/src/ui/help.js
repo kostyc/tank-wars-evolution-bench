@@ -23,7 +23,7 @@ export const HELP = [
     'tank toward the target to set angle and power.',
     '',
     'MENUS: arrows move, ← → change values, ENTER selects.',
-    'SETUP: type to edit a name or seed, BACKSPACE deletes.',
+    'SETUP: arrows move, SPACE or +/- change, type to edit text.',
   ] },
   { title: 'WEAPONS', lines: WEAPONS.map((w) => `${pad(w.name, 16)}${pad(w.desc, 40)}${w.price ? `$${w.price} x${w.qty}` : 'FREE'}`) },
   { title: 'DEFENSE & ITEMS', lines: [

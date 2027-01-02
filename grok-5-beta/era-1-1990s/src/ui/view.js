@@ -8,7 +8,7 @@ const { W, H } = WORLD;
 const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 export class BattleView {
-  constructor(battle, round) {
+  constructor(battle, round, sun = true) {
     this.b = battle;
     this.sky = new Uint8Array(W * H);
     this.bg = new Uint8Array(W * H);
@@ -33,7 +33,7 @@ export class BattleView {
     }
     // Sun or moon.
     const sx = 80 + Math.floor(hash(round, 7) * 480), sy = 50 + Math.floor(hash(round, 9) * 50);
-    for (let y = -18; y <= 18; y++) for (let x = -18; x <= 18; x++) {
+    if (sun) for (let y = -18; y <= 18; y++) for (let x = -18; x <= 18; x++) {
       const d = Math.hypot(x, y);
       if (d < 14) this.sky[(sy + y) * W + sx + x] = this.night ? (hash(x >> 2, y >> 2) > 0.7 ? C.gray : C.white) : d < 10 ? C.white : C.yellow;
       else if (d < 18 && bayer(x + 64, y + 64) < 0.4) this.sky[(sy + y) * W + sx + x] = this.night ? C.dgray : C.yellow;
@@ -59,7 +59,7 @@ export class BattleView {
           if (depth <= 2 && (kind !== 'mountains' || y < 200)) c = soil.start + (depth - 1);
           else {
             const band = kind === 'canyons' ? Math.sin(y * 0.25) * 0.12 : Math.sin(y * 0.08 + x * 0.02) * 0.05;
-            const f = 0.15 + Math.min(1, (y - 120) / 300) * 0.6 + band + (hash(x, y) - 0.5) * 0.18 + Math.min(depth, 40) / 200;
+            const f = 0.15 + Math.min(1, (y - 120) / 300) * 0.6 + band + (hash(x, y) - 0.5) * 0.18;
             c = soil.start + 2 + Math.max(0, Math.min(soil.n - 3, Math.floor(f * (soil.n - 2))));
           }
           this.bg[i] = c;
@@ -86,7 +86,7 @@ export class BattleView {
     switch (e.type) {
       case 'fire': this.trail = []; break;
       case 'explode':
-        this.fx.push({ k: 'boom', x: e.x, y: e.y, r: e.r, t: 0, d: 0.35 + e.r / 80 });
+        this.fx.push({ k: 'boom', x: e.x, y: e.y, r: e.r, t: 0, d: 0.5 + e.r / 70 });
         this.burst(e.x, e.y, Math.min(80, e.r * 1.5), 60 + e.r * 2, [FIRE.at(0.3), FIRE.at(0.6), this.soil.at(0.4)]);
         break;
       case 'flash': this.flash = 0.6; break;
@@ -168,7 +168,7 @@ export class BattleView {
       }
       if (t === b.tank && b.phase === 'aim') {
         const by = t.y - (t.shield ? 40 : 34) + (Math.floor(this.time * 4) % 2) * 2;
-        g.stext('▼', t.x, by, C.white, 1, 'c');
+        for (let i = 0; i < 5; i++) { g.rect(t.x - 5 + i, by + i, 11 - 2 * i, 2, C.black); g.rect(t.x - 4 + i, by + i, Math.max(1, 9 - 2 * i), 1, C.white); }
       }
     }
     for (const f of b.fires) {

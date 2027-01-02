@@ -629,18 +629,20 @@ export class Battle {
       const k = 1 - d / w.radius;
       // Open a fissure under each shaken tank and shove it away from the epicentre.
       const depth = Math.round(18 + 30 * k);
-      for (let x = Math.max(0, t.x - 12); x <= Math.min(T.w - 1, t.x + 12); x++) {
-        const f = 1 - Math.abs(x - t.x) / 13;
-        T.setTop(x, Math.min(T.h - 4, T.top[x] + depth * f));
-      }
       const l = T.surface(t.x - 20), r = T.surface(t.x + 20);
       const dir = Math.abs(l - r) > 6 ? (r > l ? 1 : -1) : t.x >= s.x ? 1 : -1;
-      t.slide = dir * Math.round(8 + 16 * k);
+      const push = Math.round(8 + 16 * k);
+      t.slide = dir * push;
+      const cx = Math.round(t.x + (dir * push) / 2), half = 16 + push / 2;
+      for (let x = Math.max(0, Math.floor(cx - half)); x <= Math.min(T.w - 1, cx + half); x++) {
+        const f = Math.min(1, (1 - Math.abs(x - cx) / (half + 1)) * 2.5);
+        T.setTop(x, Math.min(T.h - 4, T.top[x] + depth * f));
+      }
       if (T.surface(t.x) < t.y) t.y = T.surface(t.x);
       this.hurt(t, Math.round(w.damage * (0.5 + k)), s.owner, { pierce: true });
     }
     for (const t of this.tanks) if (t.alive && T.solid(t.x, t.y - 1) && t.x >= x0 && t.x <= x1) t.y = T.surface(t.x);
-    T.touch(x0 - 14, x1 + 14);
+    T.touch(x0 - 45, x1 + 45);
     this.emit('quake', { x: s.x, y: s.y, r: w.radius });
   }
 
