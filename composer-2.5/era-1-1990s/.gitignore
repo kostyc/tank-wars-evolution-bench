@@ -1,0 +1,5 @@
+node_modules/
+dist/
+dist-mac/mac-arm64/
+dist-mac/builder-debug.yml
+dist-mac/*.blockmap

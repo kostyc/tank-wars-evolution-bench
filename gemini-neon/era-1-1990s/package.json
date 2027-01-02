@@ -1,0 +1,21 @@
+{
+  "name": "tank-wars-evolution-1990s",
+  "version": "1.0.0",
+  "description": "Tank Wars Evolution (1990s) — DOS-era turn-based artillery game",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "sim": "tsx src/sim/headless.ts",
+    "package:mac": "node scripts/package-mac.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^18.3.6",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "vitest": "^3.0.5"
+  }
+}

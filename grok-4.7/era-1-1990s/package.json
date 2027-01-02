@@ -1,0 +1,20 @@
+{
+  "name": "tank-wars-evolution-1990s",
+  "version": "1.0.0",
+  "description": "Tank Wars Evolution — 1990s DOS-style standalone Mac game",
+  "type": "module",
+  "main": "electron/main.js",
+  "author": "grok-4.7",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "test": "node --test tests/*.test.js",
+    "sim": "node scripts/sim.js",
+    "playtest": "node scripts/playtest.js",
+    "package:mac": "node scripts/package-mac.js"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1"
+  }
+}
