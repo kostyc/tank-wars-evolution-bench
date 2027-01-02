@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.cache/
+shell/ui/
+dist-mac/*.app/
