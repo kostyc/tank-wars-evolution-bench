@@ -1,4 +1,17 @@
-import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, cpSync, chmodSync } from "fs";
+import {
+  createWriteStream,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+  cpSync,
+  chmodSync,
+} from "fs";
 import { pipeline } from "stream/promises";
 import { execSync } from "child_process";
 import path from "path";
@@ -37,6 +50,45 @@ function download(url, dest) {
     };
     get(url);
   });
+}
+
+function walkEntries(dir, visit) {
+  for (const name of readdirSync(dir)) {
+    const full = path.join(dir, name);
+    const st = lstatSync(full);
+    visit(full, st);
+    if (st.isDirectory()) walkEntries(full, visit);
+  }
+}
+
+function rewriteAbsoluteSymlinks(appPath) {
+  const root = path.resolve(appPath);
+  walkEntries(root, (full, st) => {
+    if (!st.isSymbolicLink()) return;
+    const target = readlinkSync(full);
+    if (!path.isAbsolute(target)) return;
+    const resolved = path.resolve(target);
+    if (!resolved.startsWith(root + path.sep) && resolved !== root) {
+      throw new Error(`Symlink escapes app bundle: ${full} -> ${target}`);
+    }
+    const relative = path.relative(path.dirname(full), resolved);
+    rmSync(full);
+    symlinkSync(relative, full);
+  });
+}
+
+function assertPortableSymlinks(appPath) {
+  const bad = [];
+  walkEntries(appPath, (full, st) => {
+    if (!st.isSymbolicLink()) return;
+    const target = readlinkSync(full);
+    if (path.isAbsolute(target) || target.includes("/workspace/") || target.includes(".pack-mac")) {
+      bad.push(`${full} -> ${target}`);
+    }
+  });
+  if (bad.length) {
+    throw new Error(`App still has non-portable symlinks:\n${bad.join("\n")}`);
+  }
 }
 
 function slimMacApp(appPath) {
@@ -82,7 +134,9 @@ async function main() {
   const srcApp = path.join(extract, "Electron.app");
   const destApp = path.join(dist, `${appName}.app`);
   rmSync(destApp, { recursive: true, force: true });
-  cpSync(srcApp, destApp, { recursive: true });
+  // cp -a keeps the relative framework symlinks that macOS dyld needs.
+  // Node cpSync rewrites those links to absolute Linux pack paths.
+  execSync(`cp -a "${srcApp}" "${destApp}"`);
   const resources = path.join(destApp, "Contents", "Resources");
   const appDir = path.join(resources, "app");
   rmSync(path.join(resources, "default_app.asar"), { force: true });
@@ -97,6 +151,8 @@ async function main() {
   const macBin = path.join(destApp, "Contents", "MacOS", "Electron");
   if (existsSync(macBin)) chmodSync(macBin, 0o755);
   slimMacApp(destApp);
+  rewriteAbsoluteSymlinks(destApp);
+  assertPortableSymlinks(destApp);
   const zipPath = path.join(dist, zipName);
   rmSync(zipPath, { force: true });
   execSync(`cd "${dist}" && zip -9qry "${zipName}" "${appName}.app"`);

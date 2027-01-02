@@ -17,6 +17,8 @@ This is the first era. There is no previous build. Everything in this folder is 
 | Stage start | 2027-01-01T00:37:51Z |
 | First launch and playable round | 2027-01-01T00:58:20Z |
 | Finish | 2027-01-01T01:11:27Z |
+| Fix 1 start | 2027-01-02T15:55:34Z |
+| Fix 1 finish | 2027-01-02T15:56:28Z |
 
 Time to first playable: 20 minutes 29 seconds from stage start to a launched match that completed a round and opened the shop.
 
@@ -27,6 +29,10 @@ Time to first playable: 20 minutes 29 seconds from stage start to a launched mat
 - `npm run playtest`: 8 mixed players, 10 rounds, shop after each: pass
 - Browser `?autoplay=1&players=8&rounds=10&seed=1990`: match reached the scoreboard with no console errors
 - `npm run package:mac`: produced arm64 `.app` and zip (80,997,491 bytes)
+
+## Fix 1
+
+The first zip stored Electron framework symlinks as absolute Linux pack paths, so macOS dyld could not load `Electron Framework`. Packaging now copies the `.app` with `cp -a`, rewrites any remaining absolute links to relative ones, and refuses to zip if a link still points outside the bundle. After unzip, `Versions/Current` is `A` and `Electron Framework` is `Versions/Current/Electron Framework`.
 
 ## Checks that need the real Mac
 

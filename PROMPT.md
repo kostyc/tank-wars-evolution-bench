@@ -1,6 +1,6 @@
 # Tank Wars Evolution: Model Benchmark Prompt (v2: standalone macOS app)
 
-Use this prompt word for word, with every model under test (Composer 2.5, Grok 4.7, Gemini Neon, Grok 5 Beta).
+Use this prompt word for word, with every model under test (Composer 2.5, Grok 4.7, Gemini Neon, Grok 5 (grok-5-beta)).
 Each model works only in its own folder:
 
 ```
@@ -8,16 +8,16 @@ tankwars-bench/
   composer-2.5/
   grok-4.7/
   gemini-neon/
-  grok-5/
+  grok-5-beta/
 ```
 
-Inside its folder, each model builds five playable builds, one per era, in this order. Each era starts as a copy of the era before it and evolves from there:
+Inside its folder, each model builds two playable builds, one per era, in this order. The present-day era starts from the model's own 1990s build and evolves from there:
 
 ```
-era-1-1990s/  era-2-2000s/  era-3-2010s/  era-4-2020s/  era-5-present/
+era-1-1990s/  era-2027-modern/
 ```
 
-Run the stages one at a time: send the MASTER SPEC plus STAGE 1, and only after Stage 1 is done, send STAGE 2, and so on.
+Send the MASTER SPEC plus STAGE 1, and after Stage 1 is done, send the MASTER SPEC plus STAGE 2027.
 
 ---
 
@@ -117,17 +117,8 @@ You are building **Tank Wars Evolution**, a standalone Mac game. It's an origina
 ## STAGE 1: 1990s (`era-1-1990s/`)
 Build the full game described above with a 1990s DOS look: a low-resolution pixel canvas (320×200 or 640×480 scaled up with crisp pixels), a limited palette (256 colors or fewer), a bitmap-style font, beeps and square-wave sound effects, a text-mode style shop and menus. All gameplay rules, weapons, items, CPU players and controls are complete in this stage. Later stages must not add gameplay features that the 1990s build lacks.
 
-## STAGE 2: 2000s (`era-2-2000s/`)
-Copy Stage 1 and evolve the presentation to the look of 2000s Flash and PC games: smooth anti-aliased 2D vector art, gradient skies, particle explosions and smoke, tanks that animate as they move, a cleaner UI with icons, a shop with item cards, and richer synthesized sound. The gameplay must play exactly the same, with the same seed giving the same results.
-
-## STAGE 3: 2010s (`era-3-2010s/`)
-Copy Stage 2 and evolve to a 2010s HD indie look: high-resolution 2D, parallax backgrounds, dynamic lighting from explosions, screen shake, slow motion on kill shots, day and night or weather (visual only, unless it's shown as wind), a modern HUD, and a projectile camera that follows the shell. The gameplay stays the same.
-
-## STAGE 4: 2020s (`era-4-2020s/`)
-Copy Stage 3 and evolve to a 2020s look: GPU rendering (WebGL, WebGPU, Metal or your engine's renderer) with shaders, 2.5D or 3D terrain and tanks (your choice), volumetric-looking explosions, physics-based debris, post-processing (bloom, color grading), a smooth cinematic camera, and accessibility options (colorblind palettes, text size, reduced motion). The gameplay stays the same.
-
-## STAGE 5: Present day (`era-5-present/`)
-Copy Stage 4 and push to the best current-day visuals you can make run at 60 fps on the MacBook Air: full 3D, physically based materials, a destructible 3D terrain surface, high-quality lighting and shadows, particle systems, replay of the last kill shot, spatial audio, and controller support (Gamepad API) alongside the keyboard. The gameplay stays the same, and an 8-player match must still hold 60 fps on the MacBook Air. If you have to cut effects for speed, write down what you cut and why.
+## STAGE 2027: Modern graphics (`era-2027-modern/`)
+Take the game to the best 2027-quality visuals and audio you can make run at 60 fps on the MacBook Air (Apple M4, 16 GB RAM): full 3D (or rich 2.5D if you document why), GPU rendering, physically based materials, a destructible 3D terrain surface, high-quality lighting and shadows, particle systems for explosions, smoke, fire and dirt, a dynamic camera (follows the shell, zooms, shakes on big blasts), replay of the last kill shot, modern post-processing (bloom, tone mapping, depth of field or similar), spatial audio generated in code, a polished animated UI with Retina-sharp text, controller support (Gamepad API) alongside the keyboard, and accessibility options (colorblind-safe player colors, UI scale, reduced motion). Include a graphics quality setting (Low, Medium, High) and default to one that holds 60 fps with 8 players. The gameplay, weapons, items, shop, CPU settings and controls stay exactly as the master spec says: add no gameplay features. If you have to cut effects for speed, write down what you cut and why.
 
 ---
 
