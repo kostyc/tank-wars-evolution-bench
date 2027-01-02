@@ -234,7 +234,7 @@ export class GameRenderer {
       c.tdist *= this.zoom;
       if (this.zoom < 1 && m.phase === 'aim') { c.tx += (m.tank.x - c.tx) * (1 - this.zoom) * 1.6; c.ty += (m.tank.y - c.ty) * (1 - this.zoom); }
     }
-    if (this.mode === 'play' || this.mode === 'overview') c.ty -= c.tdist * 0.045; // keep the action above the console
+    if (this.mode === 'play' || this.mode === 'overview') c.ty -= c.tdist * (0.045 + (this.lift || 0)); // keep the action above the console
     c.x = damp(c.x, c.tx, k, dt); c.y = damp(c.y, c.ty, k, dt); c.dist = damp(c.dist, c.tdist, k * 0.8, dt);
     c.yaw = damp(c.yaw, c.tyaw, k * 0.7, dt); c.pitch = damp(c.pitch, c.tpitch, k, dt);
     this.trauma = Math.max(0, this.trauma - dt * 1.1);

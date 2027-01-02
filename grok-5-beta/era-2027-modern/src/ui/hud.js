@@ -67,7 +67,7 @@ export class Hud {
     this.replayEl = h('div', { class: 'replay' }, h('div', { class: 'lb top-lb' }, h('span', { class: 'rec' }, '● REPLAY'), (this.replayText = h('span'))), h('div', { class: 'lb bot-lb' }, kbd('Space'), ' skip'));
     this.flashEl = h('div', { class: 'flash' });
     this.pausedEl = h('div', { class: 'paused' }, h('h2', {}, 'Paused'), h('p', {}, 'Press ', kbd('P'), ' to resume'));
-    this.root = h('div', { class: 'hud hidden' }, this.labels, this.floaters, this.flashEl, this.top, this.board, this.feed, this.banner, this.bottom, this.legend, this.replayEl, this.pausedEl);
+    this.root = h('div', { class: 'hud hidden' }, this.labels, this.floaters, this.flashEl, this.top, this.board, this.feed, this.banner, (this.dock = h('div', { class: 'dock' }, this.bottom, this.legend)), this.replayEl, this.pausedEl);
   }
 
   bind(m) {
@@ -116,6 +116,7 @@ export class Hud {
     this.root.classList.toggle('is-paused', app.paused);
     this.root.classList.toggle('between', !replay && m.phase !== 'aim' && m.phase !== 'flight');
     this.legend.classList.toggle('collapsed', !app.settings.legend);
+    r.lift = Math.max(0, this.dock.offsetHeight / r.h - 0.24) * 0.3;
     this.flashEl.style.opacity = r.post ? 0 : Math.min(1, r.flash);
 
     for (let i = 0; i < m.tanks.length; i++) {

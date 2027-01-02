@@ -68,8 +68,15 @@ class App {
     const s = this.settings;
     document.documentElement.style.setProperty('--ui', s.uiScale);
     document.body.classList.toggle('reduced', s.reducedMotion);
+    this.fitLayout();
     this.audio.setVolume(s.volume, s.music);
     if (!s.adaptive && this.renderer.dynScale !== 1) { this.renderer.dynScale = 1; this.renderer.resize(); }
+  }
+  /** Switch to compact layouts when the scaled UI runs out of width. */
+  fitLayout() {
+    const rems = window.innerWidth / parseFloat(getComputedStyle(document.documentElement).fontSize);
+    document.body.classList.toggle('compact', rems < 88);
+    document.body.classList.toggle('narrow-ui', rems < 76);
   }
   quit() { quitApp(); }
   toast(msg) {
@@ -500,6 +507,7 @@ class App {
     window.addEventListener('keydown', (e) => { unlock(); this.onKey(e); });
     window.addEventListener('keyup', (e) => { this.keys.delete(e.code); if (!e.shiftKey) { this.keys.delete('ShiftLeft'); this.keys.delete('ShiftRight'); } });
     window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('resize', () => this.fitLayout());
     window.addEventListener('contextmenu', (e) => e.preventDefault());
     let drag = false;
     const aim = (e) => {
