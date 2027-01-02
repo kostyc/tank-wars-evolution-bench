@@ -1,0 +1,22 @@
+{
+  "name": "tank-wars-evolution-2027",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tank Wars Evolution (2027 modern)",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "test": "node --test tests/*.test.js",
+    "sim": "node scripts/sim.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "package:mac": "node scripts/package-mac.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1"
+  }
+}
