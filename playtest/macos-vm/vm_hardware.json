@@ -1,0 +1,9 @@
+{
+  "label": "macOS cloud VM (not target MacBook Air M4 16GB)",
+  "cpu": "Apple M5 Pro (Virtual)",
+  "gpu": "Apple M5 Pro (Virtual) integrated GPU (VM)",
+  "ram_gb": 10.0,
+  "macos_version": "26.6.2",
+  "macos_build": "25G83",
+  "display_resolution": "1281x801"
+}
