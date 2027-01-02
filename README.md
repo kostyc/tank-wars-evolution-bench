@@ -1,5 +1,20 @@
 # Tank Wars Evolution: AI Model Benchmark
 
+## Download and play
+
+| Model | 1990s | Present day (2027) |
+|-------|-------|--------------------|
+| Composer 2.5 | [Download 1990s](https://github.com/kostyc/tank-wars-evolution-bench/raw/main/composer-2.5/era-1-1990s/dist-mac/TankWarsEvolution-1990s-mac-arm64.zip) (95 MB) | [Download Present day](https://github.com/kostyc/tank-wars-evolution-bench/raw/main/composer-2.5/era-2027-modern/dist-mac/TankWarsEvolution-2027-modern-mac-arm64.zip) (97 MB) |
+| Grok 4.7 | [Download 1990s](https://github.com/kostyc/tank-wars-evolution-bench/raw/main/grok-4.7/era-1-1990s/dist-mac/TankWarsEvolution-1990s-mac-arm64.zip) (81 MB) | [Download Present day](https://github.com/kostyc/tank-wars-evolution-bench/raw/main/grok-4.7/era-2027-modern/dist-mac/TankWarsEvolution-2027-mac-arm64.zip) (81 MB) |
+| Gemini Neon | [Download 1990s](https://github.com/kostyc/tank-wars-evolution-bench/raw/main/gemini-neon/era-1-1990s/dist-mac/TankWarsEvolution-1990s-mac-arm64.zip) (84 MB) | [Download Present day](https://github.com/kostyc/tank-wars-evolution-bench/raw/main/gemini-neon/era-2027-modern/dist-mac/TankWarsEvolution-2027-mac-arm64.zip) (84 MB) |
+| Grok 5 (grok-5-beta) | [Download 1990s](https://github.com/kostyc/tank-wars-evolution-bench/raw/main/grok-5-beta/era-1-1990s/dist-mac/TankWarsEvolution-1990s-mac-arm64.zip) (57 KB) | Coming soon ([PR #10](https://github.com/kostyc/tank-wars-evolution-bench/pull/10)) |
+
+These builds are unsigned and run on **Apple Silicon Macs only**. To open one for the first time:
+
+1. Download the zip and double-click it to unzip.
+2. In Finder, right-click (or Control-click) the app and choose **Open**.
+3. Click **Open** again to confirm.
+
 A side-by-side test of AI coding models (Composer 2.5, Grok 4.7, Gemini Neon, and Grok 5 (grok-5-beta)). Each one builds the same game from the same prompt, with no human code edits, and we compare the results.
 
 ## The game
