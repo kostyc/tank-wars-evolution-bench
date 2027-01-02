@@ -157,17 +157,22 @@ export class BattleView {
     for (let i = 0; i < this.trail.length; i += 6) g.px(this.trail[i], this.trail[i + 1], C.lred);
     for (const tr of b.traces) for (let i = 0; i < tr.length; i += 4) g.rect(tr[i], tr[i + 1], 1, 1, (i >> 2) % 2 ? C.white : C.yellow);
 
-    for (const t of b.tanks) {
+    const placed = [];
+    for (const t of b.tanks.slice().sort((p, q) => p.x - q.x)) {
       if (!t.alive) continue;
       this.drawTank(g, t);
+      let ty = t.y - (t.shield ? 30 : 24);
+      const half = t.name.length * 3 + 2;
+      // Lift labels that would overlap a neighbour's.
+      while (placed.some((o) => Math.abs(o.x - t.x) < o.half + half && Math.abs(o.y - ty) < 13)) ty -= 14;
+      placed.push({ x: t.x, y: ty, half });
       if (opts.names !== false) {
-        const ty = t.y - (t.shield ? 30 : 24);
         g.stext(t.name, Math.max(30, Math.min(W - 30, t.x)), ty, PCOL[t.p.color][0], 1, 'c');
         g.rect(t.x - 10, ty + 9, 21, 3, C.black);
         g.rect(t.x - 10, ty + 10, Math.ceil(t.hp / 5), 1, t.hp > 50 ? C.lgreen : t.hp > 25 ? C.yellow : C.lred);
       }
       if (t === b.tank && b.phase === 'aim') {
-        const by = t.y - (t.shield ? 40 : 34) + (Math.floor(this.time * 4) % 2) * 2;
+        const by = (opts.names !== false ? ty - 10 : t.y - 30) + (Math.floor(this.time * 4) % 2) * 2;
         for (let i = 0; i < 5; i++) { g.rect(t.x - 5 + i, by + i, 11 - 2 * i, 2, C.black); g.rect(t.x - 4 + i, by + i, Math.max(1, 9 - 2 * i), 1, C.white); }
       }
     }

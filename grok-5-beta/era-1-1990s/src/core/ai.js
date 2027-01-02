@@ -286,9 +286,9 @@ export function applyPlan(b, plan) {
 
 // ---------------- Skill: shopping ----------------
 const PRIORITY = [
-  ['shield2', 1], ['heavy', 5], ['homing', 3], ['mininuke', 2], ['chute', 3], ['repair', 2],
-  ['shield3', 1], ['autodef', 2], ['nuke', 1], ['napalm', 3], ['railgun', 3], ['roller', 4],
-  ['splitter', 3], ['deflector', 2], ['cluster', 3], ['bouncer', 3], ['digger', 4], ['quake', 2], ['fuel', 1],
+  ['shield2', 1], ['heavy', 5], ['homing', 3], ['mininuke', 2], ['splitter', 3], ['napalm', 3], ['chute', 3], ['repair', 2],
+  ['shield3', 1], ['autodef', 2], ['nuke', 1], ['railgun', 3], ['roller', 4],
+  ['deflector', 2], ['cluster', 3], ['bouncer', 3], ['digger', 4], ['quake', 2], ['fuel', 1],
 ];
 
 export function cpuShop(p, buy, rng, roundsLeft) {

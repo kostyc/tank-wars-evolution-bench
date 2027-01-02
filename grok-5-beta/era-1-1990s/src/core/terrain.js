@@ -217,18 +217,18 @@ export function generateTerrain(kind, rng, players = 4) {
     }
   } else if (kind === 'islands') {
     water = 330;
-    const n = clamp(Math.min(players, rng.int(3, 5)), 2, 5);
+    const n = clamp(Math.min(players, players > 4 ? rng.int(3, 4) : rng.int(2, 3)), 2, 4);
     const slot = W / n;
     pads = [];
     for (let x = 0; x < W; x++) hs[x] = H - 12 + c[x] * 4;
     for (let i = 0; i < n; i++) {
       const cx = slot * (i + 0.5) + rng.range(-6, 6);
-      const half = slot * rng.range(0.36, 0.42);
-      const peak = rng.range(50, 110);
+      const half = slot * rng.range(0.4, 0.44);
+      const peak = rng.range(40, 80);
       for (let x = Math.max(0, Math.floor(cx - half * 1.2)); x < Math.min(W, cx + half * 1.2); x++) {
         const d = Math.abs(x - cx) / half;
         const shape = Math.max(0, 1 - d * d);
-        const y = water + 50 - (peak + 50) * Math.pow(shape, 0.7) - b[x] * 10 * shape - c[x] * 3;
+        const y = water + 50 - (peak + 50) * Math.pow(shape, 0.45) - b[x] * 10 * shape - c[x] * 3;
         hs[x] = Math.min(hs[x], y);
       }
       pads.push({ cx, half });
@@ -256,7 +256,7 @@ export function spawnPoints(t, n, rng) {
     for (let i = 0; i < k; i++) {
       const cnt = Math.floor(n / k) + (i < n % k ? 1 : 0);
       const { cx, half } = t.islands[i];
-      const span = half * 1.1;
+      const span = half * 1.3;
       for (let j = 0; j < cnt; j++) xs.push(Math.round(cx - span / 2 + (span * (j + 0.5)) / cnt + rng.range(-3, 3)));
     }
   } else {

@@ -11,7 +11,7 @@ import { clamp } from '../core/rng.js';
 
 const TERRAIN_NAMES = { hills: 'Rolling Hills', mountains: 'Mountains', canyons: 'Canyons', islands: 'Islands', random: 'Random' };
 const cycle = (arr, v, d) => arr[(arr.indexOf(v) + d + arr.length) % arr.length];
-const money = (n) => `$${n}`;
+const money = (n) => (n < 0 ? `-$${-n}` : `$${n}`);
 const fmt = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
 export class App {
