@@ -262,7 +262,10 @@ export class Terrain {
         let rough = 0;
         for (let d = -14; d <= 14; d += 4) rough = Math.max(rough, Math.abs(this.surface(x + d) - s));
         const wet = s < this.water + 24 ? 1000 : 0;
-        const score = rough + wet + rng.next() * 6;
+        let localMax = 0;
+        for (let d = -120; d <= 120; d += 20) localMax = Math.max(localMax, this.surface(x + d));
+        const pit = this.type === 'canyons' ? Math.max(0, localMax - s - 40) * 2 : 0;
+        const score = rough + wet + pit + rng.next() * 6;
         if (score < bestScore) { bestScore = score; best = x; }
       }
       pts.push(best);

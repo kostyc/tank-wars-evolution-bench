@@ -71,6 +71,7 @@ export class TankView {
     this.body = new THREE.Group();
     this.yaw = new THREE.Group();
     this.root.add(this.body); this.body.add(this.yaw);
+    this.body.scale.setScalar(1.3);
     this.paint = new THREE.MeshPhysicalMaterial({ color: this.color.clone().multiplyScalar(0.75), metalness: 0.45, roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.3 });
     this.metal = new THREE.MeshStandardMaterial({ color: 0x2a2c30, metalness: 0.7, roughness: 0.55 });
     this.steel = new THREE.MeshStandardMaterial({ color: 0x8a8f98, metalness: 1, roughness: 0.35 });
@@ -78,10 +79,10 @@ export class TankView {
     const mesh = (g, m, parent = this.yaw) => { const o = new THREE.Mesh(g, m); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
     mesh(G.hull, this.paint); mesh(G.dark, this.metal); mesh(G.wheels, this.steel); mesh(G.turret, this.paint);
     mesh(G.glow, this.glowM).castShadow = false;
-    this.pivot = new THREE.Group(); this.pivot.position.set(0, 12, 0); this.body.add(this.pivot);
+    this.pivot = new THREE.Group(); this.pivot.position.set(0, 11, 0); this.body.add(this.pivot);
     this.barrel = mesh(G.barrel, this.steel, this.pivot);
     this.shield = new THREE.Mesh(G.shield, shieldMaterial(0x66ccff, 1));
-    this.shield.position.y = 8; this.shield.visible = false; this.root.add(this.shield);
+    this.shield.position.y = 10; this.shield.scale.setScalar(1.15); this.shield.visible = false; this.root.add(this.shield);
     this.chute = new THREE.Group();
     const canopy = new THREE.Mesh(G.chute, new THREE.MeshStandardMaterial({ color: this.color, side: THREE.DoubleSide, roughness: 0.8 }));
     canopy.position.y = 34; canopy.castShadow = true; this.chute.add(canopy);

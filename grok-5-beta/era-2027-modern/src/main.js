@@ -1,7 +1,7 @@
 import './ui/style.css';
 import { Match } from './core/game.js';
-import { planTurn, computeAim, cpuShop, runUntilSettled, playCpuTurn } from './core/ai.js';
-import { WORLD, WEAPON, CATALOG_BY_ID, TERRAIN_NAMES, WALL_NAMES, defaultPlayer } from './core/config.js';
+import { planTurn, computeAim, cpuShop, playCpuTurn } from './core/ai.js';
+import { WORLD, WEAPON, TERRAIN_NAMES, WALL_NAMES, defaultPlayer } from './core/config.js';
 import { clamp } from './core/rng.js';
 import { runSim, formatSim } from './core/sim.js';
 import { GameRenderer } from './render/renderer.js';
@@ -116,8 +116,8 @@ class App {
 
   // ---------- attract mode ----------
   startAttract(terrain) {
-    const types = ['hills', 'canyons', 'islands', 'mountains'];
-    this.attract = new Match({ seed: 'attract' + Math.floor(Math.random() * 1000), rounds: 1, walls: 'open', terrain: terrain || types[Math.floor(Math.random() * 4)],
+    const types = ['hills', 'canyons', 'islands'];
+    this.attract = new Match({ seed: 'attract' + Math.floor(Math.random() * 1000), rounds: 1, walls: 'open', terrain: terrain || types[Math.floor(Math.random() * types.length)],
       players: [0, 1, 2, 3].map((i) => ({ ...defaultPlayer(i), type: 'cpu', int: 3 })) });
     for (const p of this.attract.players) Object.assign(p.inv, { heavy: 5, cluster: 3, splitter: 3, napalm: 2 });
     this.attract.wait = 2;
@@ -131,7 +131,7 @@ class App {
     const cfg = sanitizeSetup(structuredClone(setup));
     cfg.players.forEach((p, i) => { p.name = p.name.trim() || `Player ${i + 1}`; });
     this.data.setup = structuredClone(cfg); this.save();
-    this.audio.unlock(); this.applySettings();
+    this.applySettings();
     this.attract = null; this.replay = null; this.lastKill = null; this.cpu = null; this.wait = 0; this.paused = false; this.pending = null;
     this.match = new Match(cfg);
     this.renderer.mode = 'play'; this.renderer.zoom = 1;
@@ -141,7 +141,7 @@ class App {
   }
   toMenu() {
     this.match = null; this.replay = null; this.paused = false; this.cpu = null; this.lastKill = null; this.pending = null;
-    this.keys.clear(); this.audio.resume();
+    this.keys.clear();
     this.startAttract(); this.show('title');
   }
   continueFromRound() {
@@ -286,8 +286,9 @@ class App {
         this.hud.announce(w ? `${w.name} wins!` : 'Draw', `Round ${e.round} complete`, w ? S.playerColor(this, w) : '#fff');
         this.audio.play('win');
         const showEnd = () => { this.show('roundEnd'); this.endWait = 0.4; };
+        const cam = this.finalKill && this.lastKill;
         this.later(1.8, () => {
-          if (this.settings.autoReplay && this.finalKill && this.lastKill) this.playReplay(showEnd); else showEnd();
+          if (this.settings.autoReplay && cam) this.playReplay(showEnd); else showEnd();
         });
         this.finalKill = false;
         continue;
@@ -353,9 +354,16 @@ class App {
     if (c.stage === 1) {
       const want = Math.abs(c.plan.move);
       if (want > 0) {
-        const d = m.move(Math.sign(c.plan.move), Math.min(want - c.moved, WORLD.moveSpeed * dt * sp));
-        c.moved += d;
-        if (d > 0 && c.moved < want - 0.01) { this.engineSound(dt); return; }
+        // Fixed 2-unit steps, as in the headless sim, keep CPU play independent of frame rate.
+        c.budget = (c.budget || 0) + WORLD.moveSpeed * dt * sp;
+        let moving = true;
+        while (moving && c.budget >= 2) {
+          c.budget -= 2;
+          moving = m.move(Math.sign(c.plan.move), 2) > 0;
+          c.moved += 2;
+          if (c.moved >= want) moving = false;
+        }
+        if (moving) { this.engineSound(dt); return; }
         if (c.plan.target >= 0) Object.assign(c.plan, computeAim(m, m.tank, m.tanks[c.plan.target], c.plan.weapon));
       }
       c.stage = 2; c.from = [p.angle, p.power]; c.k = 0;
@@ -409,7 +417,6 @@ class App {
 
     if (this.attract) {
       const a = this.attract;
-      if (this.overlays.length && this.screen !== 'title') return 0;
       a.wait -= dt;
       if (a.phase === 'aim' && a.wait <= 0) { playCpuTurn(a); a.wait = 2.5; }
       this.acc += dt;
@@ -426,7 +433,7 @@ class App {
     this.introT -= dt;
     if (this.pending) { this.pending.t -= dt * this.dev.speed; if (this.pending.t <= 0) { const f = this.pending.fn; this.pending = null; f(); } return dt; }
 
-    if (this.dev.autoplay) {
+    if (this.dev.autoplay && !this.dev.holdMenus) {
       if (this.screen === 'roundEnd' && (this.endWait -= dt * this.dev.speed) <= 0) this.continueFromRound();
       else if (this.screen === 'shop' && (this.shopWait -= dt * this.dev.speed) <= 0) {
         const before = m.shopper.money;
@@ -489,7 +496,7 @@ class App {
   // ---------- input ----------
   bindInput(canvas) {
     const unlock = () => { this.audio.unlock(); this.audio.setVolume(this.settings.volume, this.settings.music); this.audio.setMusic(true); };
-    window.addEventListener('pointerdown', unlock);
+    for (const ev of ['pointerdown', 'pointerup', 'keyup']) window.addEventListener(ev, unlock);
     window.addEventListener('keydown', (e) => { unlock(); this.onKey(e); });
     window.addEventListener('keyup', (e) => { this.keys.delete(e.code); if (!e.shiftKey) { this.keys.delete('ShiftLeft'); this.keys.delete('ShiftRight'); } });
     window.addEventListener('blur', () => this.keys.clear());
@@ -512,7 +519,7 @@ class App {
   onKey(e) {
     const k = e.key, code = e.code;
     if ((e.metaKey && e.ctrlKey && code === 'KeyF')) { e.preventDefault(); if (!native) toggleFullscreen(); return; }
-    if (e.metaKey || e.ctrlKey || e.altKey) { if (e.metaKey && code === 'KeyQ' && native) quitApp(); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return; // Cmd+Q is handled by the native menu
     const typing = e.target instanceof HTMLInputElement;
     const root = this.replay && !this.overlays.length ? null : this.activeRoot();
 
@@ -561,7 +568,7 @@ class App {
   }
 
   onPad(b, rep) {
-    this.audio.unlock();
+    this.audio.unlock(); this.audio.setMusic(true);
     const root = this.replay && !this.overlays.length ? null : this.activeRoot();
     if (root) {
       const el = document.activeElement;
@@ -597,7 +604,6 @@ function boot() {
     const app = new App();
     app.dev.turbo = params.has('turbo');
     window.__tw = app;
-    window.__twDebug = { runUntilSettled, CATALOG_BY_ID };
   } catch (err) {
     console.error(err);
     document.body.append(h('div', { class: 'fatal' }, h('h2', {}, 'Tank Wars Evolution could not start'), h('p', {}, 'WebGL 2 is required. ' + err.message)));

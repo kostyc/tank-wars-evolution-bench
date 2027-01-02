@@ -2,22 +2,23 @@ import * as THREE from 'three';
 import { WORLD } from '../core/config.js';
 import { noiseTexture, makeNoise2 } from './noise.js';
 
-export const FRONT = 46, BACK = -150;
+export const FRONT = 40, BACK = -170, FORE = 520;
 
 const v3 = (a) => new THREE.Vector3(...a);
 
 const COMMON = /* glsl */`
 uniform sampler2D tNoise;
 uniform vec3 cGrass, cGrass2, cRock, cSoil, cSoil2, cSand;
-uniform float uSnow, uStrata, uWater, uGlow;
+uniform float uRock, uSnowLine, uSnow, uStrata, uWater, uGlow;
 varying vec3 vWPos;
 varying vec3 vWNrm;
 varying float vScar;
 vec3 strata(vec3 p){
-  float n = texture2D(tNoise, p.xy*0.004 + p.z*0.001).r;
-  float band = sin((p.y + n*60.0)*0.09)*0.5+0.5;
-  float fine = texture2D(tNoise, vec2(p.x*0.002, p.y*0.03)).g;
-  return mix(cSoil, cSoil2, clamp(mix(n, band*0.7+fine*0.5, uStrata), 0.0, 1.0));
+  float n = texture2D(tNoise, vec2(p.x+p.z*0.7,p.y)*0.0021).r;
+  float yy=p.y+n*70.0;
+  float band = texture2D(tNoise, vec2(0.37, yy*0.0045)).g;
+  float fine = texture2D(tNoise, vec2((p.x+p.z)*0.0015, yy*0.02)).b;
+  return mix(cSoil, cSoil2, clamp(mix(n*0.6+fine*0.5-0.05, band*0.9+fine*0.4-0.15, uStrata), 0.0, 1.0));
 }
 `;
 
@@ -38,37 +39,44 @@ function inject(mat, uniforms, colorBody, extra = {}) {
   return mat;
 }
 
-export function terrainUniforms(theme, water) {
+export function terrainUniforms(theme, water, snowLine = 250) {
   return {
     tNoise: { value: noiseTexture() },
     cGrass: { value: v3(theme.grass) }, cGrass2: { value: v3(theme.grass2) }, cRock: { value: v3(theme.rock) },
     cSoil: { value: v3(theme.soil) }, cSoil2: { value: v3(theme.soil2) }, cSand: { value: v3(theme.sand || theme.soil2) },
-    uSnow: { value: theme.snow }, uStrata: { value: theme.strata }, uWater: { value: Number.isFinite(water) ? water : -1000 }, uGlow: { value: 1 },
+    uSnow: { value: theme.snow }, uSnowLine: { value: snowLine }, uRock: { value: theme.rockSlope ?? 0.3 }, uStrata: { value: theme.strata }, uWater: { value: Number.isFinite(water) ? water : -1000 }, uGlow: { value: 1 },
   };
 }
 
 const SURFACE = /* glsl */`
 {
   vec3 p=vWPos; vec3 n=normalize(vWNrm);
-  vec2 uv=p.xz*0.006;
-  vec3 a=texture2D(tNoise,uv).rgb, b=texture2D(tNoise,uv*5.3+0.3).rgb, c=texture2D(tNoise,vec2(p.x+p.z,p.y)*0.012).rgb;
-  vec3 grass=mix(cGrass,cGrass2,smoothstep(0.3,0.75,a.r))*(0.75+0.5*b.g);
-  vec3 rock=mix(cRock,strata(p),uStrata*0.8)*(0.7+0.6*c.b);
+  vec2 uv=p.xz*0.0023;
+  vec3 a=texture2D(tNoise,uv).rgb, m=texture2D(tNoise,uv*4.1+0.17).rgb, b=texture2D(tNoise,uv*17.0+0.3).rgb;
+  vec2 side=abs(n.x)>abs(n.z)?p.zy:p.xy;
+  vec3 c=texture2D(tNoise,side*0.006).rgb, c2=texture2D(tNoise,side*0.031).rgb;
+  float macro=texture2D(tNoise,p.xz*0.00031).g;
+  vec3 grass=mix(cGrass,cGrass2,smoothstep(0.35,0.7,a.r*0.6+macro*0.5))*(0.72+0.3*m.g+0.2*b.g+0.15*texture2D(tNoise,uv*53.0).r);
+  vec3 rock=mix(cRock,strata(p),0.35+uStrata*0.6)*(0.65+0.45*c.b+0.25*c2.r);
   float slope=1.0-n.y;
-  float rk=smoothstep(0.28,0.5,slope+(b.r-0.5)*0.25);
+  float rk=smoothstep(uRock,uRock+0.2,slope+(m.r-0.5)*0.22+(c2.g-0.5)*0.12);
   vec3 col=mix(grass,rock,rk);
   float sand=1.0-smoothstep(uWater+8.0,uWater+26.0,p.y+(a.g-0.5)*14.0);
   col=mix(col,cSand*(0.85+0.3*b.b),sand);
   float wet=1.0-smoothstep(uWater,uWater+8.0,p.y);
-  col*=1.0-wet*0.4;
-  float snow=uSnow*smoothstep(250.0,330.0,p.y+(a.b-0.5)*120.0)*(1.0-smoothstep(0.35,0.6,slope));
-  col=mix(col,vec3(0.85,0.9,1.0),snow);
+  col*=1.0-wet*0.45;
+  float snow=uSnow*smoothstep(uSnowLine,uSnowLine+80.0,p.y+(a.b-0.5)*140.0)*(1.0-smoothstep(0.4,0.65,slope+(c.r-0.5)*0.2));
+  col=mix(col,vec3(0.8,0.85,0.95),snow);
   float scar=clamp(vScar,0.0,1.0);
-  vec3 burnt=mix(strata(p)*0.8,vec3(0.05,0.04,0.035),smoothstep(0.3,1.0,scar)*(0.6+0.4*b.r));
-  col=mix(col,burnt,smoothstep(0.02,0.35,scar+(b.g-0.5)*0.2));
-  tEmit=vec3(3.0,0.8,0.15)*max(0.0,vScar-1.0)*smoothstep(0.45,0.8,b.r);
-  tRough=mix(mix(0.92,0.6,snow),0.35,wet);
-  tBump=(vec3(b.r,0.0,b.g)-vec3(0.5,0.0,0.5))*(0.5+rk*0.8);
+  vec3 burnt=mix(mix(strata(p),cRock,0.3)*(0.6+0.6*c2.g),vec3(0.035,0.03,0.028),smoothstep(0.35,1.0,scar)*(0.55+0.45*m.r));
+  col=mix(col,burnt,smoothstep(0.05,0.4,scar+(b.g-0.5)*0.25*step(0.01,scar)));
+  float emb=mix(texture2D(tNoise,p.xz*0.09).r,texture2D(tNoise,side*0.09).r,smoothstep(0.3,0.6,slope));
+  tEmit=vec3(1.6,0.36,0.06)*max(0.0,vScar-1.0)*smoothstep(0.78,0.95,emb)*(1.0-smoothstep(20.0,70.0,abs(p.z)));
+  tRough=mix(mix(0.95,0.55,snow),0.3,wet);
+  vec3 f2=texture2D(tNoise,vec2(uv.x*0.8-uv.y*0.6,uv.x*0.6+uv.y*0.8)*41.0).rgb;
+  vec3 gb=vec3(b.r-0.5,0.0,b.b-0.5)*0.35+vec3(f2.r-0.5,0.0,f2.g-0.5)*0.4+vec3(m.g-0.5,0.0,m.b-0.5)*0.25;
+  vec3 rb=vec3(c.r-0.5,c2.g-0.5,c.g-0.5)*0.8;
+  tBump=mix(gb,rb,max(rk,scar*0.7));
   diffuseColor.rgb=col;
 }`;
 
@@ -76,120 +84,96 @@ export function surfaceMaterial(uniforms) {
   return inject(new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }), uniforms, SURFACE, { key: 'surface' });
 }
 
-/** 3D slab driven by the 2D occupancy grid. */
+const sstep = THREE.MathUtils.smoothstep;
+
+/**
+ * 3D terrain surface driven by the 2D occupancy grid. The lane at z=0 matches the
+ * simulation exactly; craters extend in depth as bowls and the strip blends into
+ * the surrounding landscape.
+ */
 export class TerrainView {
-  constructor(terrain, theme, q, seed) {
+  constructor(terrain, theme, q, seed, landHeight) {
     this.group = new THREE.Group();
     this.q = q;
     this.terrain = terrain;
+    this.land = landHeight;
     this.uniforms = terrainUniforms(theme, terrain.water);
     this.orig = Float32Array.from(terrain.top, (t) => t * terrain.cell);
     this.heat = new Float32Array(terrain.cols);
     this.scar = new Float32Array(terrain.cols);
     this.noise = makeNoise2(seed);
-    this.buildSurface();
-    this.buildFace();
-    this.buildSkirt();
+    this.build();
     this.sync(true);
   }
 
-  buildSurface() {
-    const T = this.terrain;
-    const step = this.q.terrainStep;
-    this.nx = Math.floor(T.cols / step) + 1;
-    this.nz = this.q.depthSegs + 1;
-    this.step = step;
+  build() {
+    const T = this.terrain, step = (this.step = this.q.terrainStep);
+    this.xs = []; this.cs = [];
+    const wing = [900, 600, 400, 260, 170, 110, 70, 40, 18];
+    for (const w of wing) { this.xs.push(-w); this.cs.push(0); }
+    this.i0 = wing.length;
+    for (let c = 0; c <= T.cols; c += step) { this.xs.push(c * T.cell); this.cs.push(Math.min(T.cols - 1, c)); }
+    for (const w of [...wing].reverse()) { this.xs.push(WORLD.width + w); this.cs.push(T.cols - 1); }
+    this.zs = [2400, 1400, 900, FORE, 380, 290, 220, 170, 135, 110, 90, 74, 62, 52];
+    const segs = this.q.depthSegs;
+    for (let j = 0; j <= segs; j++) this.zs.push(FRONT + ((BACK - FRONT) * j) / segs);
+    this.zs.push(BACK - 40, BACK - 90, BACK - 160, BACK - 260);
+    this.nx = this.xs.length; this.nz = this.zs.length;
     const n = this.nx * this.nz;
-    this.pos = new Float32Array(n * 3);
-    this.nrm = new Float32Array(n * 3);
-    this.scarA = new Float32Array(n);
-    this.relief = new Float32Array(n);
-    this.zs = [];
-    for (let j = 0; j < this.nz; j++) this.zs.push(FRONT + (BACK - FRONT) * (j / (this.nz - 1)));
-    for (let i = 0; i < this.nx; i++) {
-      const x = Math.min(WORLD.width, i * step * T.cell);
-      for (let j = 0; j < this.nz; j++) {
-        const k = i * this.nz + j, z = this.zs[j];
-        this.pos[k * 3] = x; this.pos[k * 3 + 2] = z;
-        // Keep the lane around z=0 and the front lip exact; sculpt behind it.
-        const w = THREE.MathUtils.smoothstep(-z, 18, 110);
-        this.relief[k] = w * ((this.noise(x * 0.012, z * 0.012) - 0.35) * 70);
-      }
+    this.pos = new Float32Array(n * 3); this.nrm = new Float32Array(n * 3); this.scarA = new Float32Array(n);
+    this.base = new Float32Array(n); this.keep = new Float32Array(n);
+    // Smoothed profile for the areas away from the lane.
+    const sm = new Float32Array(T.cols);
+    for (let c = 0; c < T.cols; c++) { let s = 0, k = 0; for (let d = -30; d <= 30; d += 3) { s += this.orig[Math.max(0, Math.min(T.cols - 1, c + d))]; k++; } sm[c] = s / k; }
+    // Much broader profile for the foreground, so narrow features do not smear toward the camera.
+    const broad = new Float32Array(T.cols);
+    for (let c = 0; c < T.cols; c++) { let s = 0, k = 0; for (let d = -150; d <= 150; d += 10) { s += sm[Math.max(0, Math.min(T.cols - 1, c + d))]; k++; } broad[c] = s / k; }
+    const water = Number.isFinite(T.water);
+    const floorY = water ? 0 : Math.max(-40, Math.min(...this.orig) - 50);
+    for (let i = 0; i < this.nx; i++) for (let j = 0; j < this.nz; j++) {
+      const k = i * this.nz + j, x = this.xs[i], z = this.zs[j], c = this.cs[i];
+      const out = x < 0 ? -x : x > WORLD.width ? x - WORLD.width : 0;
+      const away = z > 0 ? sstep(z, 22, 160) : sstep(-z, 18, 160);
+      const off = Math.max(away, sstep(out, 0, 150));
+      let h = this.orig[c] + (sm[c] - this.orig[c]) * off;
+      const nz1 = (z > 0 ? this.noise(x * 0.006, z * 0.006, 1) : this.noise(x * 0.01, z * 0.01, 2)) - 0.5, nz2 = this.noise(x * 0.05 + 9, z * 0.05, 2) - 0.5;
+      if (z > 0) {
+        // The foreground falls away quickly so it never hides a tank.
+        const lip = 26 + (this.noise(x * 0.01, 3.3, 1) - 0.5) * 16;
+        if (!water) h += (Math.min(h, broad[c]) - h) * sstep(z, lip, lip + 160) * 0.8;
+        const t = sstep(z, lip, lip + 70 + Math.max(0, (water ? h : broad[c]) - floorY) * 0.35);
+        const target = Math.min(h, floorY + (water ? 0 : 40) + nz1 * 60 - sstep(z, 150, 900) * 60);
+        h = h + (target - h) * t;
+      } else h += off * (nz1 * 80 + nz2 * 6);
+      if (z <= 0 && water) h -= sstep(-z, 40, 260) * 200;
+      const blend = Math.max(sstep(out, 100, 900), sstep(-z, -BACK, -BACK + 260));
+      if (blend > 0) h += (this.land(x, z) - (blend > 0.98 ? 6 : 0) - h) * blend;
+      this.base[k] = h;
+      this.keep[k] = 1 - sstep(out, 0, 60);
+      this.pos[k * 3] = x; this.pos[k * 3 + 2] = z;
     }
-    const idx = [];
+    const idx = new Uint32Array((this.nx - 1) * (this.nz - 1) * 6);
+    let o = 0;
     for (let i = 0; i < this.nx - 1; i++) for (let j = 0; j < this.nz - 1; j++) {
       const a = i * this.nz + j, b = a + this.nz;
-      idx.push(a, b, a + 1, b, b + 1, a + 1);
+      idx[o++] = a; idx[o++] = b; idx[o++] = a + 1; idx[o++] = b; idx[o++] = b + 1; idx[o++] = a + 1;
     }
-    const g = new THREE.BufferGeometry();
+    const g = (this.geo = new THREE.BufferGeometry());
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('normal', new THREE.BufferAttribute(this.nrm, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('scar', new THREE.BufferAttribute(this.scarA, 1).setUsage(THREE.DynamicDrawUsage));
-    g.setIndex(idx);
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(600, 300, -50), 900);
-    this.geo = g;
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
     this.surface = new THREE.Mesh(g, surfaceMaterial(this.uniforms));
+    this.surface.frustumCulled = false;
     this.surface.castShadow = this.surface.receiveShadow = true;
     this.group.add(this.surface);
   }
 
-  buildFace() {
-    const T = this.terrain;
-    this.mask = new Uint8Array(T.cols * T.rows * 2);
-    this.maskTex = new THREE.DataTexture(this.mask, T.cols, T.rows, THREE.RGFormat);
-    this.maskTex.magFilter = this.maskTex.minFilter = THREE.LinearFilter;
-    const u = { ...this.uniforms, tMask: { value: this.maskTex } };
-    const mat = inject(new THREE.MeshStandardMaterial({ roughness: 0.95 }), u, /* glsl */`
-{
-  vec2 uv=vWPos.xy/vec2(${WORLD.width}.0,${WORLD.height}.0);
-  vec2 m=texture2D(tMask,uv).rg;
-  if(m.r<0.5) discard;
-  vec3 b=texture2D(tNoise,vWPos.xy*0.02).rgb;
-  float above=texture2D(tMask,uv+vec2(0.0,0.012)).r;
-  float deep=texture2D(tMask,uv+vec2(0.0,0.05)).r;
-  vec3 col=strata(vWPos)*(0.7+0.6*b.g);
-  col=mix(col,cGrass*0.8,(1.0-above)*0.8*(1.0-m.g));
-  col*=mix(1.0,0.55,deep)*mix(0.45,1.0,smoothstep(-20.0,220.0,vWPos.y));
-  col=mix(col,vec3(0.06,0.05,0.04),m.g*(1.0-deep)*0.8);
-  tBump=vec3(b.r-0.5,b.b-0.5,0.0)*0.9;
-  diffuseColor.rgb=col;
-}`, { decl: 'uniform sampler2D tMask;', key: 'face' });
-    const g = new THREE.PlaneGeometry(WORLD.width, WORLD.height);
-    g.translate(WORLD.width / 2, WORLD.height / 2, FRONT);
-    g.setAttribute('scar', new THREE.BufferAttribute(new Float32Array(4), 1));
-    this.face = new THREE.Mesh(g, mat);
-    this.face.receiveShadow = true;
-    this.group.add(this.face);
-  }
-
-  buildSkirt() {
-    // Side caps and a dark plinth so the slab reads as a solid block.
-    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(...this.uniforms.cSoil.value.toArray()).multiplyScalar(0.6), roughness: 1 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(WORLD.width, 400, FRONT - BACK), mat);
-    base.position.set(WORLD.width / 2, -200, (FRONT + BACK) / 2);
-    this.group.add(base);
-    this.caps = [0, 1].map((s) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.nz * 6), 3));
-      g.setAttribute('scar', new THREE.BufferAttribute(new Float32Array(this.nz * 2).fill(0.2), 1));
-      const idx = [];
-      for (let j = 0; j < this.nz - 1; j++) { const a = j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-      g.setIndex(idx);
-      const m = surfaceMaterial(this.uniforms); m.side = THREE.DoubleSide;
-      const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false;
-      this.group.add(mesh);
-      return mesh;
-    });
-  }
-
-  /** Height of the rendered surface at column c and depth z. */
-  heightAt(c, z, relief = 0) {
-    const cur = this.terrain.top[c] * this.terrain.cell, o = this.orig[c];
-    const d = cur - o;
-    // Craters and mounds are bowls: full depth near the lane, fading toward the back.
-    const reach = 30 + Math.abs(d) * 1.3;
-    const f = z > -16 ? 1 : 1 - THREE.MathUtils.smoothstep(-z - 16, 0, reach);
-    return o + d * f + relief * (d < 0 ? 1 - f * 0.7 : 1);
+  /** Rendered height near (x, z). */
+  heightAt(x, z) {
+    const i = this.i0 + Math.max(0, Math.min(Math.floor(this.terrain.cols / this.step), Math.round(x / this.terrain.cell / this.step)));
+    let j = 0; while (j < this.nz - 1 && this.zs[j] > z) j++;
+    return this.pos[(i * this.nz + j) * 3 + 1];
   }
 
   addBlast(x, y, r) {
@@ -201,63 +185,57 @@ export class TerrainView {
       this.scar[c] = Math.min(1, Math.max(this.scar[c], k));
       this.heat[c] = Math.max(this.heat[c], k);
     }
-    this.pending = [Math.min(this.pending?.[0] ?? 1e9, T.col(x - r * 1.4)), Math.max(this.pending?.[1] ?? -1, T.col(x + r * 1.4))];
+    this.queue(T.col(x - r * 1.4), T.col(x + r * 1.4));
   }
+
+  queue(a, b) { this.pending = this.pending ? [Math.min(this.pending[0], a), Math.max(this.pending[1], b)] : [a, b]; }
 
   setTerrain(t) { this.terrain = t; this.sync(true); }
 
+  delta(c) { c = Math.max(0, Math.min(this.terrain.cols - 1, c)); return this.terrain.top[c] * this.terrain.cell - this.orig[c]; }
+
   sync(all = false) {
     const T = this.terrain;
-    let d = T.takeDirty();
-    if (all) d = [0, T.cols - 1];
-    if (this.pending) { d = d ? [Math.min(d[0], this.pending[0]), Math.max(d[1], this.pending[1])] : this.pending; this.pending = null; }
-    if (!d) return;
-    const [c0, c1] = d;
-    for (let r = 0; r < T.rows; r++) {
-      const row = r * T.cols;
-      for (let c = c0; c <= c1; c++) {
-        this.mask[(row + c) * 2] = T.grid[row + c] ? 255 : 0;
-        this.mask[(row + c) * 2 + 1] = this.scar[c] * 255;
-      }
-    }
-    this.maskTex.needsUpdate = true;
-    const i0 = Math.max(0, Math.floor(c0 / this.step) - 2), i1 = Math.min(this.nx - 1, Math.ceil(c1 / this.step) + 2);
+    const d0 = T.takeDirty();
+    if (d0) this.queue(d0[0], d0[1]);
+    if (all) this.queue(0, T.cols - 1);
+    if (!this.pending) return;
+    const [c0, c1] = this.pending; this.pending = null;
+    const last = this.i0 + Math.floor(T.cols / this.step);
+    let i0 = this.i0 + Math.max(0, Math.floor(c0 / this.step) - 6), i1 = Math.min(last, this.i0 + Math.ceil(c1 / this.step) + 6);
+    if (all || i0 <= this.i0) i0 = all ? 0 : this.i0 - 3;
+    if (all || i1 >= last) i1 = all ? this.nx - 1 : last + 3;
     for (let i = i0; i <= i1; i++) {
-      const c = Math.min(T.cols - 1, i * this.step);
-      const cl = Math.max(0, c - 1), cr = Math.min(T.cols - 1, c + 1);
-      const diff = Math.abs(T.top[c] * T.cell - this.orig[c]);
-      const sc = Math.max(this.scar[c], Math.min(0.6, diff / 40) * (T.top[c] * T.cell < this.orig[c] ? 1 : 0.5));
+      const c = this.cs[i];
+      const d = (this.delta(c) * 2 + this.delta(c - 1) + this.delta(c + 1)) / 4;
+      let wide = 0; for (let o = -12; o <= 12; o += 4) wide += this.delta(c + o); wide /= 7;
+      const mag = Math.max(Math.abs(d), Math.abs(wide));
+      const reach = 25 + Math.min(mag, 90) * 1.3;
+      const sc = Math.max(this.scar[c], d < -3 ? Math.min(0.7, -d / 30) : d > 3 ? 0.3 : 0);
       for (let j = 0; j < this.nz; j++) {
-        const k = i * this.nz + j, z = this.zs[j], rl = this.relief[k];
-        // Light smoothing removes stair steps from the 2-unit grid.
-        const h = (this.heightAt(c, z, rl) * 2 + this.heightAt(cl, z, rl) + this.heightAt(cr, z, rl)) / 4;
-        this.pos[k * 3 + 1] = h;
-        const fade = z > -16 ? 1 : 1 - THREE.MathUtils.smoothstep(-z - 16, 0, 40 + diff);
-        this.scarA[k] = (sc + this.heat[c]) * fade;
+        const k = i * this.nz + j, az = Math.abs(this.zs[j]);
+        const f = (1 - sstep(az, 14, 14 + reach)) * this.keep[k];
+        const dd = d + (wide - d) * sstep(az, 14, 60);
+        this.pos[k * 3 + 1] = this.base[k] + dd * f;
+        this.scarA[k] = (sc + this.heat[c]) * (1 - sstep(az, 14, 30 + reach)) * this.keep[k];
       }
     }
     const P = this.pos, N = this.nrm, nz = this.nz;
-    for (let i = Math.max(0, i0 - 1); i <= Math.min(this.nx - 1, i1 + 1); i++) {
-      for (let j = 0; j < nz; j++) {
-        const k = i * nz + j;
-        const l = (Math.max(0, i - 1) * nz + j) * 3, r = (Math.min(this.nx - 1, i + 1) * nz + j) * 3;
-        const f = (i * nz + Math.max(0, j - 1)) * 3, b = (i * nz + Math.min(nz - 1, j + 1)) * 3;
-        const dx = (P[r + 1] - P[l + 1]) / (P[r] - P[l] || 1);
-        const dz = (P[f + 1] - P[b + 1]) / (P[f + 2] - P[b + 2] || 1);
-        const inv = 1 / Math.hypot(dx, 1, dz);
-        N[k * 3] = -dx * inv; N[k * 3 + 1] = inv; N[k * 3 + 2] = -dz * inv;
-      }
+    const a = Math.max(0, i0 - 1), b = Math.min(this.nx - 1, i1 + 1);
+    for (let i = a; i <= b; i++) for (let j = 0; j < nz; j++) {
+      const k = (i * nz + j) * 3;
+      const l = (Math.max(0, i - 1) * nz + j) * 3, r = (Math.min(this.nx - 1, i + 1) * nz + j) * 3;
+      const f = (i * nz + Math.max(0, j - 1)) * 3, bk = (i * nz + Math.min(nz - 1, j + 1)) * 3;
+      const dx = (P[r + 1] - P[l + 1]) / (P[r] - P[l] || 1), dz = (P[f + 1] - P[bk + 1]) / (P[f + 2] - P[bk + 2] || 1);
+      const inv = 1 / Math.hypot(dx, 1, dz);
+      N[k] = -dx * inv; N[k + 1] = inv; N[k + 2] = -dz * inv;
     }
-    for (const a of ['position', 'normal', 'scar']) this.geo.attributes[a].needsUpdate = true;
-    this.caps.forEach((cap, s) => {
-      const i = s ? this.nx - 1 : 0, arr = cap.geometry.attributes.position.array;
-      for (let j = 0; j < nz; j++) {
-        const k = (i * nz + j) * 3;
-        arr.set([P[k], P[k + 1], P[k + 2], P[k], 0, P[k + 2]], j * 6);
-      }
-      cap.geometry.attributes.position.needsUpdate = true;
-      cap.geometry.computeVertexNormals();
-    });
+    for (const [name, sz] of [['position', 3], ['normal', 3], ['scar', 1]]) {
+      const at = this.geo.attributes[name];
+      if (all) { at.clearUpdateRanges(); this.full = true; }
+      else if (!this.full) at.addUpdateRange(a * nz * sz, (b - a + 1) * nz * sz);
+      at.needsUpdate = true;
+    }
   }
 
   update(dt) {
@@ -268,14 +246,14 @@ export class TerrainView {
         this.heat[c] = Math.max(0, this.heat[c] - this.coolT * 0.35);
         if (c < a) a = c; b = c;
       }
-      if (b >= 0) this.pending = [Math.min(this.pending?.[0] ?? 1e9, a), Math.max(this.pending?.[1] ?? -1, b)];
+      if (b >= 0) this.queue(a, b);
       this.coolT = 0;
     }
     this.sync();
   }
 
-  dispose() {
-    this.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
-    this.maskTex.dispose();
-  }
+  /** Call after a frame has been drawn. */
+  flushed() { this.full = false; }
+
+  dispose() { this.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
 }

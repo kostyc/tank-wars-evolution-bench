@@ -10,7 +10,7 @@ export class Hud {
     const act = (label, key, fn, cls = '') => h('button', { class: `hbtn ${cls}`, tabindex: '-1', onmousedown: (e) => e.preventDefault(), onclick: fn }, label, key && kbd(key));
     const hold = (label, code) => h('button', {
       class: 'hbtn hold', tabindex: '-1',
-      onpointerdown: (e) => { e.preventDefault(); app.keys.add(code); }, onpointerup: () => app.keys.delete(code), onpointerleave: () => app.keys.delete(code),
+      onpointerdown: (e) => { e.preventDefault(); app.keys.add(code); const n = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[code]; if (n) app.nudge(...n, e.shiftKey); }, onpointerup: () => app.keys.delete(code), onpointerleave: () => app.keys.delete(code),
     }, label);
 
     this.labels = h('div', { class: 'labels' });
@@ -54,7 +54,7 @@ export class Hud {
         h('div', { class: 'row' }, hold('◀ A', 'KeyA'), hold('D ▶', 'KeyD'), this.shieldBtn, this.tracerBtn),
         this.fireBtn, this.status));
 
-    const L = [['←→', 'Angle'], ['↑↓', 'Power'], ['Shift', 'Fine'], ['Space', 'Fire'], ['Q/E/Tab', 'Weapon'], ['A/D', 'Move'], ['S', 'Shield'], ['T', 'Tracer'], ['R', 'Replay'], ['Z/X', 'Zoom'], ['P', 'Pause'], ['H', 'Help'], ['Esc', 'Menu']];
+    const L = [['←→', 'Angle'], ['↑↓', 'Power'], ['Shift', 'Fine'], ['Space', 'Fire'], ['Q/E/Tab', 'Weapon'], ['A/D', 'Move'], ['S', 'Shield'], ['T', 'Tracer'], ['R', 'Replay'], ['P', 'Pause'], ['H', 'Help'], ['Esc', 'Menu']];
     this.legend = h('div', { class: 'legend glass' },
       h('button', { class: 'legend-toggle', tabindex: '-1', onmousedown: (e) => e.preventDefault(), onclick: () => app.action('legend') }, 'Keys ', kbd('L')),
       h('div', { class: 'legend-items' }, L.map(([k, v]) => h('span', {}, kbd(k), v))));
@@ -120,7 +120,7 @@ export class Hud {
 
     for (let i = 0; i < m.tanks.length; i++) {
       const t = m.tanks[i], g = this.tags[i];
-      const s = r.project(t.x, t.y + 34);
+      const s = r.project(t.x, t.y + 40);
       const vis = t.alive && s.vis;
       g.el.style.display = vis ? '' : 'none';
       if (vis) {
@@ -145,7 +145,7 @@ export class Hud {
     setText(this.roundEl, `ROUND ${m.round} / ${m.setup.rounds}`);
     setText(this.envEl, `${TERRAIN_NAMES[m.terrain.type] || ''} · ${WALL_NAMES[m.walls]} walls`);
     const w = m.wind, aw = Math.abs(w);
-    setText(this.windVal, aw < 0.05 ? 'Calm' : `${aw.toFixed(1)} ${w > 0 ? 'E' : 'W'}`);
+    setText(this.windVal, aw < 0.05 ? 'Calm' : aw.toFixed(1));
     this.windArrow.style.transform = `scaleX(${w < 0 ? -1 : 1}) scale(${0.6 + (aw / WORLD.windMax) * 0.5})`;
     this.windArrow.style.color = aw > 6.5 ? '#ff7a59' : aw > 3.5 ? '#ffc857' : '#8fe3ff';
     [...this.windBars.children].forEach((b, i) => b.classList.toggle('on', i < Math.round(aw)));

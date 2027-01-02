@@ -31,11 +31,11 @@ class SpritePool {
           float r=length(vUv); if(r>1.0) discard;
           float n=texture2D(tNoise,vUv*0.25+vMisc.y*7.0+vMisc.x*0.1).r;
           #ifdef ADD
-            float a=pow(1.0-r,1.6)*(0.55+n*0.9);
+            float a=pow(max(1.0-r,0.0),1.6)*(0.3+n*1.4);
             vec3 c=vCol.rgb*mix(vec3(1.0),vec3(1.0,0.35,0.15),smoothstep(0.2,1.0,vMisc.x));
             gl_FragColor=vec4(c*a*vCol.a,1.0);
           #else
-            float a=smoothstep(1.0,0.2,r+(n-0.5)*0.7)*vCol.a;
+            float a=(1.0-smoothstep(0.2,1.0,r+(n-0.5)*0.7))*vCol.a;
             float shade=0.65+0.5*(vUv.y*0.5+0.5)+ (n-0.5)*0.6;
             gl_FragColor=vec4(vCol.rgb*uLight*shade,a);
           #endif
@@ -100,7 +100,7 @@ export class Effects {
       const l = new THREE.PointLight(0xff8833, 0, 400, 1.2); this.group.add(l); return { l, life: 0, max: 1, power: 0 };
     });
     this.rings = [];
-    this.ringGeo = new THREE.RingGeometry(0.85, 1, 64);
+    this.ringGeo = new THREE.RingGeometry(0.55, 1, 64);
     this.ballGeo = new THREE.SphereGeometry(1, 24, 16);
     this.beams = [];
     this.beamGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true).rotateZ(Math.PI / 2).translate(0.5, 0, 0);
@@ -115,14 +115,26 @@ export class Effects {
     s.life = s.max = life; s.power = power;
   }
 
+  glowMat(color, kind) {
+    return new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { c: { value: new THREE.Color(color) }, o: { value: 1 } },
+      vertexShader: `varying vec2 vP; varying vec3 vN; varying vec3 vV; void main(){ vP=position.xy; vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalMatrix*normal; vV=-mv.xyz; gl_Position=projectionMatrix*mv; }`,
+      fragmentShader: kind === 'ring'
+        ? `uniform vec3 c; uniform float o; varying vec2 vP; void main(){ float r=length(vP); float a=smoothstep(0.55,0.97,r)*(1.0-smoothstep(0.96,1.0,r)); gl_FragColor=vec4(c*a*a*o*1.5,1.0); }`
+        : `uniform vec3 c; uniform float o; varying vec3 vN; varying vec3 vV; void main(){ float a=pow(max(dot(normalize(vN),normalize(vV)),0.0),3.0); gl_FragColor=vec4(c*a*o*4.0,1.0); }`,
+    });
+  }
+
   ring(x, y, r, color, life = 0.5, flat = false) {
-    const m = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(this.ringGeo, this.glowMat(color, 'ring'));
     m.position.set(x, y, 0); if (flat) m.rotation.x = -Math.PI / 2;
     this.group.add(m); this.rings.push({ m, r, t: 0, life });
   }
 
   flashBall(x, y, r, color, life = 0.35) {
-    const m = new THREE.Mesh(this.ballGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const m = new THREE.Mesh(this.ballGeo, this.glowMat(color, 'ball'));
+    m.material.side = THREE.FrontSide;
     m.position.set(x, y, 0); this.group.add(m); this.rings.push({ m, r, t: 0, life, ball: true });
   }
 
@@ -138,14 +150,14 @@ export class Effects {
     if (kind === 'rail') { this.sparks(x, y, 30, [2, 5, 10]); this.light(x, y, 3000, 200, 0.3, 0x66aaff); return; }
     const big = r >= 70, nuke = kind === 'nuke';
     const sc = r / 30;
-    this.flashBall(x, y, r * 0.9, 0xffaa55, big ? 0.7 : 0.3);
+    this.flashBall(x, y + r * 0.2, r * 1.1, 0xffaa55, big ? 0.6 : 0.25);
     this.light(x, y, 2500 * sc * sc, r * 7, big ? 1.6 : 0.6);
-    this.ring(x, y, r * 1.8, 0xffcc99, big ? 0.9 : 0.4);
+    if (r > 35) this.ring(x, y, r * 1.8, 0xffcc99, big ? 0.7 : 0.35);
     if (big) this.ring(x, y + 5, r * 3, 0xffaa66, 1.2, true);
     for (let i = 0; i < this.cnt(18 + r * 0.6); i++) {
       const a = R(0, 6.283), e = R(-0.3, 1), s = R(0.5, 2.6) * r;
       this.fire.add(x + R(-0.3, 0.3) * r, y + R(0, 0.4) * r, R(-0.3, 0.3) * r, Math.cos(a) * s, Math.abs(Math.sin(a)) * s * 0.9 + e * r * 0.3, R(-1, 1) * r,
-        R(0.35, 0.9) * (big ? 1.8 : 1), r * 0.25, r * R(0.45, 0.8), 5, 2.2, 0.6, 0.8, 3.5, -30);
+        R(0.35, 0.9) * (big ? 1.6 : 1), r * 0.25, r * R(0.4, 0.7), 3.2, 1.2, 0.3, 0.6, 3.5, -30);
     }
     this.sparks(x, y, 14 + r * 0.4, [8, 4, 1.2], 120 + r * 3);
     for (let i = 0; i < this.cnt(10 + r * 0.35); i++) {
@@ -162,7 +174,7 @@ export class Effects {
         const a = R(0, 6.283), cap = i % 3 !== 0;
         const sp = cap ? r * 0.9 : r * 0.15;
         const vy = cap ? H * 1.1 : R(0.2, 1) * H;
-        this.fire.add(x, y + 10, 0, Math.cos(a) * sp, vy, Math.sin(a) * sp, R(1.5, 3), r * 0.2, r * 0.5, 5, 1.8, 0.4, 0.7, 1.1, 0);
+        this.fire.add(x, y + 10, 0, Math.cos(a) * sp, vy, Math.sin(a) * sp, R(1.2, 2.4), r * 0.2, r * 0.45, 2.6, 0.9, 0.2, 0.5, 1.1, 0);
         const g = R(0.15, 0.3);
         this.smoke.add(x, y + 10, 0, Math.cos(a) * sp, vy, Math.sin(a) * sp, R(3.5, 6), r * 0.25, r * 0.7, g, g * 0.85, g * 0.8, 0.8, 1.1, -5);
       }
@@ -239,7 +251,7 @@ export class Effects {
       r.t += dt; const f = r.t / r.life;
       if (f >= 1) { this.group.remove(r.m); r.m.material.dispose(); return false; }
       r.m.scale.setScalar(Math.max(0.01, r.r * (1 - (1 - f) ** 3)));
-      r.m.material.opacity = (1 - f) * (r.ball ? 0.8 : 0.6);
+      r.m.material.uniforms.o.value = (1 - f) * (r.ball ? 1 : 0.5);
       return true;
     });
     this.beams = this.beams.filter((b) => {

@@ -38,7 +38,7 @@ export function noiseTexture() {
   const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true; t.needsUpdate = true;
+  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   cached = t;
   return t;
 }

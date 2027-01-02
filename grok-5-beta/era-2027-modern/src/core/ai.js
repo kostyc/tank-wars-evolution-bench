@@ -4,10 +4,10 @@ import { traceShot, tankCenter } from './physics.js';
 
 // Per-level tuning, index = level - 1.
 export const AIM = {
-  angleErr: [22, 8, 5, 2.2, 0.6],
-  powerErr: [16, 7, 4.5, 1.8, 0.5],
+  angleErr: [22, 9, 6, 3, 0.6],
+  powerErr: [16, 8, 5.5, 2.6, 0.5],
   windSense: [0, 0.4, 0.7, 0.9, 1],
-  learn: [0, 0.7, 0.55, 0.55, 0.7], // error multiplier after each miss on the same target
+  learn: [0, 0.75, 0.65, 0.6, 0.7], // error multiplier after each miss on the same target
   samples: [0, 10, 24, 48, 90],
 };
 
@@ -60,23 +60,23 @@ export function weaponScore(m, me, target, id) {
   const cost = w.price ? w.price / w.bundle : 0;
   let exp;
   switch (w.kind) {
-    case 'blast': exp = w.damage * (0.75 + w.radius / 200) + crowd * w.damage * 0.4; break;
-    case 'split': exp = 50 + crowd * 18 - (block > 120 ? 10 : 0); break;
-    case 'cluster': exp = 48 + crowd * 14 + (valley ? 10 : 0); break;
-    case 'roll': exp = valley ? 68 : target.y < me.y - 40 ? 54 : 30; break;
-    case 'bounce': exp = 62 + crowd * 8; break;
-    case 'dig': exp = block > 60 || target.buried ? 62 : 34; break;
+    case 'blast': exp = w.damage * (0.9 + w.radius / 250) + crowd * w.damage * 0.5; break;
+    case 'split': exp = 72 + crowd * 18 - (block > 120 ? 10 : 0); break;
+    case 'cluster': exp = 36 + crowd * 12 + (valley ? 10 : 0); break;
+    case 'roll': exp = valley ? 68 : target.y < me.y - 40 ? 54 : 40; break;
+    case 'bounce': exp = 48 + crowd * 8; break;
+    case 'dig': exp = block > 60 || target.buried ? 55 : 30; break;
     case 'dirt': exp = -50; break;
-    case 'napalm': exp = (valley ? 70 : 40) + (shield ? 8 : 0); break;
-    case 'rail': exp = d < w.range - 20 && block < 40 && target.y >= me.y - 2 ? 80 : -100; break;
-    case 'homing': exp = 62 + (5 - m.players[me.id].int) * 6; break;
-    case 'quake': exp = (m.terrain.type === 'islands' ? 65 : m.terrain.type === 'hills' ? 32 : 48) + crowd * 12 + (shield ? 10 : 0); break;
+    case 'napalm': exp = (valley ? 85 : 68) + (shield ? 8 : 0); break;
+    case 'rail': exp = d < w.range - 20 && block < 40 && target.y >= me.y - 2 ? 90 : -100; break;
+    case 'homing': exp = 50 + (5 - m.players[me.id].int) * 8; break;
+    case 'quake': exp = (m.terrain.type === 'islands' ? 70 : m.terrain.type === 'hills' ? 34 : 46) + crowd * 12 + (shield ? 10 : 0); break;
     default: exp = 20;
   }
   if (target.shield?.type === 'deflector') return id === 'shell' ? 100 : w.count ? 60 : 0;
   if (['blast', 'split', 'cluster', 'quake', 'bounce', 'napalm'].includes(w.kind) && d < w.radius + 40) exp -= 80;
-  if (exp >= ehp) exp = ehp + 15; // overkill has no extra value
-  return exp - cost / 250;
+  if (exp >= ehp) exp = ehp + 15 + crowd * 15; // overkill has little extra value
+  return exp - cost / 600;
 }
 
 export function chooseWeapon(m, me, target) {
@@ -84,7 +84,7 @@ export function chooseWeapon(m, me, target) {
   const owned = m.ownedWeapons(p).map((w) => w.id);
   if (owned.length === 1) return 'shell';
   if (p.skill === 1) return rng.pick(owned);
-  const noise = [0, 60, 30, 12, 2][p.skill - 1];
+  const noise = [0, 70, 40, 15, 2][p.skill - 1];
   let best = 'shell', bs = -Infinity;
   for (const id of owned) {
     const s = weaponScore(m, me, target, id) + rng.range(-noise, noise);
@@ -202,7 +202,7 @@ export function planTurn(m) {
   const plan = { target: target?.id ?? -1, shield: null, move: 0, weapon: 'shell', angle: p.angle, power: p.power, tracer: false };
   const sh = m.bestShield(p);
   if (sh && (!me.shield || (me.shield.type !== 'deflector' && me.shield.hp < 10 && ITEM[sh].shield > me.shield.hp))) {
-    const want = p.skill >= 3 ? !(me.auto && p.skill >= 4) : rng.chance(p.skill === 1 ? 0.25 : 0.5);
+    const want = p.skill >= 3 ? !(me.auto && p.skill >= 4) : rng.chance(p.skill === 1 ? 0.15 : 0.4);
     if (want) plan.shield = sh;
   }
   if (!target) return plan;
@@ -238,10 +238,10 @@ export function playCpuTurn(m) {
 // ---------- shopping (Skill) ----------
 
 const PRIORITY = [
-  ['shieldM', 1, 10], ['heavy', 10, 9], ['homing', 6, 8], ['shieldH', 1, 9.5], ['mininuke', 4, 8],
-  ['repair', 2, 7.5], ['parachute', 2, 6], ['splitter', 3, 7], ['railgun', 3, 6.5], ['napalm', 3, 6],
-  ['roller', 4, 5.5], ['cluster', 3, 5.5], ['autodef', 1, 7], ['nuke', 2, 7.2], ['digger', 4, 4.5],
-  ['bouncer', 3, 5], ['quake', 3, 4.5], ['deflector', 1, 4], ['shieldL', 2, 5], ['fuel', 120, 3],
+  ['shieldH', 1, 10.5], ['shieldH', 2, 8.5], ['shieldM', 1, 10], ['heavy', 10, 9.6], ['mininuke', 6, 9.2], ['splitter', 6, 8.6],
+  ['repair', 3, 8.8], ['napalm', 6, 8.4], ['nuke', 3, 8.2], ['autodef', 1, 8], ['roller', 4, 7],
+  ['parachute', 2, 6.5], ['homing', 3, 6.5], ['railgun', 3, 6.5], ['bouncer', 3, 5.5], ['cluster', 3, 5],
+  ['quake', 3, 4.8], ['digger', 4, 4.5], ['deflector', 1, 4], ['shieldL', 2, 5], ['fuel', 120, 3],
 ];
 
 export function cpuShop(m, p) {
@@ -252,9 +252,9 @@ export function cpuShop(m, p) {
   const shopItems = CATALOG.filter((i) => i.id !== 'tracer');
 
   if (p.skill <= 2) {
-    const budget = p.money * (p.skill === 1 ? 1 : 0.8);
+    const budget = p.money * (p.skill === 1 ? 0.7 : 0.8);
     let spent = 0;
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < (p.skill === 1 ? 4 : 8); i++) {
       const opts = shopItems.filter((it) => m.canBuy(p, it.id) && spent + it.price <= budget && (p.skill === 1 || it.id !== 'dirt'));
       if (!opts.length) break;
       const it = rng.pick(opts);
@@ -275,7 +275,7 @@ export function cpuShop(m, p) {
     if (p.money >= price) { buy(p.saving); p.saving = null; }
     else if (p.money > price * 0.45) reserve = p.money * (p.skill === 5 ? 0.6 : 0.4);
   }
-  const noise = [0, 0, 5, 2, 0.5][p.skill - 1];
+  const noise = [0, 0, 6, 2, 0.5][p.skill - 1];
   for (let n = 0; n < 10; n++) {
     let best = null, bs = 0;
     for (const [id, want, pri] of PRIORITY) {

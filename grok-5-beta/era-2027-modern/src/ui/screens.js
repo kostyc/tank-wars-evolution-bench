@@ -32,6 +32,7 @@ export function setupScreen(app) {
   const save = () => app.save();
   const list = h('div', { class: 'roster' });
   const rerender = (focusKey) => {
+    if (focusKey) list.classList.add('still');
     list.replaceChildren(...s.players.map((p, i) => row(p, i)));
     count.textContent = `${s.players.length} / 8`;
     addBtn.disabled = s.players.length >= 8;
@@ -47,7 +48,9 @@ export function setupScreen(app) {
     return h('div', { class: `prow ${isCpu ? 'cpu' : 'human'}`, style: `--pc:${playerColor(app, p)}` },
       button(sw, () => {
         const used = new Set(s.players.map((q) => q.color));
-        let c = p.color; do { c = (c + 1) % 8; } while (used.has(c) && c !== p.color && used.size < 8);
+        let c = (p.color + 1) % 8;
+        if (used.size >= 8) s.players.find((q) => q.color === c).color = p.color; // all taken: swap
+        else while (used.has(c) && c !== p.color) c = (c + 1) % 8;
         p.color = c; save(); rerender(`c${i}`);
       }, { cls: 'swatch-btn', key: `c${i}`, aria: 'Change color', sound: 'ui' }),
       h('input', { class: 'name', value: p.name, maxlength: 16, 'aria-label': 'Player name', spellcheck: 'false', oninput: (e) => { p.name = e.target.value; save(); } }),
@@ -206,9 +209,9 @@ export const CONTROLS = [
   ['← →', 'Barrel angle (Shift: fine)'], ['↑ ↓', 'Power (Shift: fine)'], ['Space', 'Fire'], ['Tab / Q E', 'Switch weapon'],
   ['A D', 'Drive (uses fuel)'], ['S', 'Raise shield'], ['T', 'Fire tracer'], ['R', 'Replay last kill'],
   ['Z X / wheel', 'Zoom camera'], ['C', 'Toggle overview camera'], ['L', 'Collapse key legend'], ['P', 'Pause'], ['Esc', 'Menu'],
-  ['H', 'Help'], ['F', 'Fullscreen'], ['Enter', 'Confirm'],
+  ['H', 'Help'], ['F / ⌃⌘F', 'Fullscreen'], ['Enter', 'Confirm'],
 ];
-const PAD = [['D-pad / L-stick', 'Aim (hold LT for fine)'], ['A', 'Fire / select'], ['LB RB', 'Switch weapon'], ['R-stick ←→', 'Drive'], ['R-stick ↑↓', 'Zoom'], ['X', 'Shield'], ['Y', 'Tracer'], ['RT', 'Replay'], ['B', 'Back'], ['Start', 'Menu'], ['Back', 'Help']];
+const PAD = [['D-pad / L-stick', 'Aim (hold LT for fine)'], ['A', 'Fire / select'], ['LB RB', 'Switch weapon'], ['R-stick ←→', 'Drive'], ['R-stick ↑↓', 'Zoom'], ['X', 'Shield'], ['Y', 'Tracer'], ['RT', 'Replay'], ['B', 'Back'], ['Start', 'Menu'], ['Back', 'Help'], ['R-stick click', 'Toggle overview camera']];
 
 export function helpScreen(app) {
   const keys = (list) => h('dl', { class: 'keys' }, list.map(([k, v]) => [h('dt', {}, kbd(k)), h('dd', {}, v)]));

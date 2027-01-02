@@ -93,22 +93,24 @@ export class GameRenderer {
     this.match = match;
     const theme = (this.theme = THEMES[match.terrain.type] || THEMES.hills);
     const seed = hashSeed(match.setup.seed + ':' + match.round);
-    this.tview = new TerrainView(match.terrain, theme, this.q, seed);
     this.env = new Environment(this.gl, theme, match.terrain, this.q, seed);
+    this.tview = new TerrainView(match.terrain, theme, this.q, seed, this.env.heightFn);
     this.env.decorate(this.tview, this.q);
     this.scene.add(this.env.group, this.tview.group);
     this.scene.environment = this.env.envRT.texture;
     this.scene.environmentIntensity = theme.skyPower;
     this.scene.fog = this.env.fog;
-    this.gl.toneMappingExposure = theme.exposure;
-    if (this.post) this.post.u.uExposure.value = theme.exposure * 0.9;
+    this.gl.toneMappingExposure = theme.exposure * 0.6;
+    if (this.post) this.post.u.uExposure.value = theme.exposure;
     this.fx = new Effects(this.scene, this.q, theme);
     this.tanks = match.players.map((p) => { const t = new TankView(this.color(p)); t.angle = p.angle; t.facing = p.angle > 90 ? Math.PI : 0; this.scene.add(t.root); return t; });
     this.buildWalls(match.walls);
     this.decoVersion = -1;
     this.trauma = 0; this.flash = 0; this.focusHold = 0;
-    const top = Math.max(...match.tanks.map((t) => t.y));
-    this.baseY = clamp(top * 0.5 + 110, 200, 320);
+    const ys = match.tanks.map((t) => t.y);
+    const hi = Math.max(...ys), lo = Math.min(...ys);
+    this.spanY = hi - lo;
+    this.baseY = (hi + lo) / 2 + 40;
   }
 
   /** Swap in another match state on the same battlefield (replays). */
@@ -127,7 +129,7 @@ export class GameRenderer {
     const col = { wrap: 0xb070ff, bounce: 0x40d0ff, concrete: 0x888888 }[kind];
     for (const x of [0, WORLD.width]) {
       if (kind === 'concrete') {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(16, 1400, FRONT - BACK), new THREE.MeshStandardMaterial({ color: col, roughness: 0.9, transparent: true, opacity: 0.55 }));
+        const m = new THREE.Mesh(new THREE.BoxGeometry(16, 1400, FRONT - BACK), new THREE.MeshStandardMaterial({ color: col, roughness: 0.9, transparent: true, opacity: 0.35, depthWrite: false }));
         m.position.set(x + (x ? 8 : -8), 600, (FRONT + BACK) / 2); m.receiveShadow = true;
         this.wallGroup.add(m);
       } else {
@@ -136,8 +138,8 @@ export class GameRenderer {
           uniforms: { c: { value: new THREE.Color(col) }, t: { value: 0 } },
           vertexShader: `varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
           fragmentShader: `uniform vec3 c; uniform float t; varying vec2 vUv; void main(){ vec2 g=abs(fract(vUv*vec2(8.0,56.0)+vec2(0.0,t*0.5))-0.5);
-            float l=smoothstep(0.44,0.5,max(g.x,g.y)); float e=smoothstep(0.1,0.0,min(vUv.x,1.0-vUv.x));
-            gl_FragColor=vec4(c*(l*0.5+e*1.5+0.05)*(1.0-smoothstep(0.4,0.9,vUv.y)),1.0);} `,
+            float l=smoothstep(0.44,0.5,max(g.x,g.y)); float e=(1.0-smoothstep(0.0,0.1,min(vUv.x,1.0-vUv.x)));
+            gl_FragColor=vec4(c*(l*0.35+e*1.2+0.04)*(1.0-smoothstep(0.5,0.85,vUv.y)),1.0);} `,
         }));
         m.rotation.y = Math.PI / 2; m.position.set(x, 600, (FRONT + BACK) / 2);
         this.wallGroup.add(m);
@@ -190,14 +192,14 @@ export class GameRenderer {
 
   overviewDist() {
     const t = Math.tan((this.camera.fov * Math.PI) / 360);
-    return Math.max((WORLD.width * 0.54) / (t * this.camera.aspect), 330 / t);
+    return Math.max((WORLD.width * 0.52) / (t * this.camera.aspect), Math.max(300, (this.spanY || 0) * 0.95 + 120) / t);
   }
 
   directCamera(dt) {
     const c = this.cam, m = this.match, calm = this.settings.reducedMotion;
     const over = this.overviewDist();
     let k = 2.5;
-    c.tx = 600; c.ty = this.baseY; c.tdist = over; c.tyaw = 0; c.tpitch = 0.13;
+    c.tx = 600; c.ty = this.baseY; c.tdist = over; c.tyaw = 0; c.tpitch = 0.09;
     if (this.mode === 'menu') {
       const a = calm ? 0.4 : Math.sin(this.time * 0.07) * 0.7;
       c.tx = 600 + Math.sin(this.time * 0.05) * (calm ? 0 : 200); c.ty = this.baseY - 20; c.tdist = over * 0.62; c.tyaw = a; c.tpitch = 0.12;
@@ -217,12 +219,12 @@ export class GameRenderer {
         c.tpitch = replay ? 0.08 : 0.12; k = replay ? 5 : 3;
       } else if (this.focusHold > 0 && (m.phase === 'flight' || replay)) {
         c.tx = clamp(this.focus.x, 200, 1000); c.ty = clamp(this.focus.y + 30, 150, 600);
-        c.tdist = (replay ? 380 : over * 0.55) + this.focus.r * 4;
+        c.tdist = Math.min(over, (replay ? 420 : over * 0.6) + this.focus.r * 4);
         c.tyaw = replay ? 0.45 + Math.sin(this.time * 0.4) * 0.3 : 0.12 * Math.sign(600 - this.focus.x); c.tpitch = 0.16; k = 2.5;
       } else if (m.phase === 'aim' && m.tank) {
         const t = m.tank;
         if (replay) { c.tx = t.x; c.ty = t.y + 20; c.tdist = 260; c.tyaw = 0.6; c.tpitch = 0.15; }
-        else { c.tx = 600 + (t.x - 600) * 0.18; c.tdist = over * 0.97; c.tyaw = (t.x - 600) / 600 * -0.08; }
+        else { c.tx = 600 + (t.x - 600) * 0.06; c.tdist = over; c.tyaw = ((t.x - 600) / 600) * -0.05; }
       } else if (m.phase === 'roundEnd' || m.phase === 'shop' || m.phase === 'matchEnd') {
         const w = m.tanks[m.lastWinner];
         if (w) { c.tx = w.x; c.ty = w.y + 20; c.tdist = 420; c.tyaw = Math.sin(this.time * 0.2) * 0.6; c.tpitch = 0.18; k = 1.2; }
@@ -232,6 +234,7 @@ export class GameRenderer {
       c.tdist *= this.zoom;
       if (this.zoom < 1 && m.phase === 'aim') { c.tx += (m.tank.x - c.tx) * (1 - this.zoom) * 1.6; c.ty += (m.tank.y - c.ty) * (1 - this.zoom); }
     }
+    if (this.mode === 'play' || this.mode === 'overview') c.ty -= c.tdist * 0.045; // keep the action above the console
     c.x = damp(c.x, c.tx, k, dt); c.y = damp(c.y, c.ty, k, dt); c.dist = damp(c.dist, c.tdist, k * 0.8, dt);
     c.yaw = damp(c.yaw, c.tyaw, k * 0.7, dt); c.pitch = damp(c.pitch, c.tpitch, k, dt);
     this.trauma = Math.max(0, this.trauma - dt * 1.1);
@@ -275,7 +278,8 @@ export class GameRenderer {
         const s = { nuke: 5, mininuke: 4, heavy: 3.5, bomblet: 2, warhead: 2.4, roller: 4.5 }[p.kind] || 3;
         mesh.scale.setScalar(s); this.scene.add(mesh); this.projMeshes.set(p.id, mesh);
       }
-      mesh.position.set(p.x, p.y + (p.state === 'roll' ? 4 : 0), p.state === 'dig' ? FRONT + 2 : 0);
+      mesh.position.set(p.x, p.y + (p.state === 'roll' ? 4 : 0), 0);
+      mesh.material.depthTest = p.state !== 'dig'; mesh.renderOrder = p.state === 'dig' ? 11 : 0;
       if (dt > 0) {
         if (p.state === 'fly') this.fx.trail(p, col);
         else if (Math.random() < 0.5) this.fx.dust(p.x, p.state === 'dig' ? m.terrain.surface(p.x) : p.y, 8, 1);
@@ -321,6 +325,7 @@ export class GameRenderer {
       this.gl.setRenderTarget(null);
       this.gl.render(this.scene, this.camera);
     }
+    this.tview.flushed();
   }
 
   updateHelpers(show) {
@@ -340,7 +345,7 @@ export class GameRenderer {
       }
       this.guide.instanceMatrix.needsUpdate = true;
       this.marker.material.color.set(this.color(p)).multiplyScalar(2.5);
-      this.marker.position.set(t.x, t.y + 62 + (this.settings.reducedMotion ? 0 : Math.sin(this.time * 4) * 4), 0);
+      this.marker.position.set(t.x, t.y + 88 + (this.settings.reducedMotion ? 0 : Math.sin(this.time * 4) * 4), 0);
       this.marker.rotation.y = this.time * 2;
     }
     const pts = m.tracer?.points;
